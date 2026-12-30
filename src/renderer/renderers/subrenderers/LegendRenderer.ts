@@ -1,4 +1,5 @@
 import { MapStyleContext, NavigationChartStyleConfig } from '../../../types/renderer';
+import { drawOrbitIcon, getOrbitType, isDrawableImage, OrbitIconType } from './OrbitIconRenderer';
 
 export class LegendRenderer {
   public static draw(
@@ -16,13 +17,10 @@ export class LegendRenderer {
     const usedTypes = new Set<string>();
     const usedOrbits = new Set<string>();
     objects.forEach((o: any) => {
-        if (o.type === 'note' || o.type === 'legend' || o.type === 'moon' || o.type === 'constellation') return;
+        if (o.type === 'note' || o.type === 'legend' || o.type === 'moon' || o.type === 'constellation' || o.type === 'group') return;
         usedElements.add(o.elementAffinity || 'none');
         usedTypes.add(o.type);
-        if (o.orbitedObjectName === null || o.distanceOrbited === 0) usedOrbits.add('central');
-        else if (o.isStationary) usedOrbits.add('fixed');
-        else if ((o.orbitEccentricity || 0) > 0) usedOrbits.add('elliptical');
-        else usedOrbits.add('standard');
+        usedOrbits.add(getOrbitType(o));
     });
 
     ctx.save();
@@ -118,35 +116,14 @@ export class LegendRenderer {
       items.forEach(item => {
           if (item.type === 'svg') {
               const img = getIcon(item.key);
-              if (img && (img instanceof HTMLCanvasElement || (img.complete && img.naturalWidth > 0))) {
+              if (isDrawableImage(img)) {
                   ctx.drawImage(img, startX, startY - iconSize/2, iconSize, iconSize);
               }
           } else if (item.type === 'draw') {
               ctx.save();
               ctx.translate(startX + iconSize/2, startY);
               const R = iconSize * 0.4;
-              ctx.strokeStyle = config.legendTextColor;
-              ctx.fillStyle = config.legendTextColor;
-              ctx.lineWidth = R * 0.15;
-              
-              ctx.beginPath();
-              if (item.key === 'central') {
-                ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
-                ctx.beginPath(); ctx.arc(0, 0, R * 0.5, 0, Math.PI * 2); ctx.fill();
-              } else if (item.key === 'standard') {
-                ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
-                ctx.beginPath();
-                ctx.arc(Math.cos(-Math.PI / 4) * R, Math.sin(-Math.PI / 4) * R, R * 0.6, 0, Math.PI * 2); ctx.fill();
-              } else if (item.key === 'elliptical') {
-                ctx.ellipse(0, 0, R, R * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
-                ctx.beginPath();
-                ctx.arc(Math.cos(-Math.PI / 4) * R, Math.sin(-Math.PI / 4) * R * 0.5, R * 0.6, 0, Math.PI * 2); ctx.fill();
-              } else if (item.key === 'fixed') {
-                ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.stroke();
-                ctx.translate(Math.cos(-Math.PI / 4) * R, Math.sin(-Math.PI / 4) * R);
-                ctx.rotate(-Math.PI / 4);
-                ctx.fillRect(-R * 0.6, -R * 0.2, R * 1.2, R * 0.4);
-              }
+              drawOrbitIcon(ctx, item.key as OrbitIconType, R, config.legendTextColor, R * 0.15);
               ctx.restore();
           }
           
@@ -155,7 +132,7 @@ export class LegendRenderer {
       });
 
       // Draw selection indicator
-      const isSelected = selectedObjectId !== null && objects.find((o: any) => o.id === selectedObjectId)?.name === legend.name;
+      const isSelected = selectedObjectId !== null && selectedObjectId === legend.id;
       if (isSelected) {
           ctx.fillStyle = config.strokeColor;
           ctx.beginPath();

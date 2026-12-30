@@ -9,7 +9,7 @@ export default defineConfig({
     {
       name: 'remove-crossorigin',
       transformIndexHtml(html) {
-        return html.replace(/\s?crossorigin(="[^"]*")?/g, '');
+        return html.replace(/(<(?:script|link)\b[^>]*\b(?:src|href)="\.\/assets\/[^"]*"[^>]*?)\s+crossorigin(?:="[^"]*")?/g, '$1');
       }
     }
   ],

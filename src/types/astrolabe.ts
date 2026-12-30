@@ -34,7 +34,7 @@ export interface ICelestialBase {
   isStationary?: boolean;
   orbitEccentricity?: number;
   orbitRotation?: number;
-  orbitDirection?: string;
+  orbitDirection?: OrbitDirection;
   orbitalPeriodDays?: number;
   affectsShellBoundary?: boolean;
   elementAffinity?: ElementAffinity | null;
@@ -58,7 +58,7 @@ export interface ICelestialBase {
   arcDegrees?: number;
   constellationDetail?: number;
   constellationStarCount?: number;
-  constellationStyle?: string;
+  constellationStyle?: 'outline' | 'internal';
   constellationFlipX?: boolean;
   constellationFillAlpha?: number;
   constellationStarMinSizeClass?: SizeClass;
@@ -198,7 +198,40 @@ export interface CrystalSphere {
   objectOrder?: string[];
 }
 
-interface IpcResponse<T> {
+export type AiProvider = 'gemini' | 'openai';
+export type SkeletonAlgorithm = 'thinning' | 'triangulation';
+
+export interface ToastMessage {
+  type: 'success' | 'error';
+  text: string;
+}
+
+export interface PositionDetails {
+  x: number;
+  y: number;
+  angle: number;
+  period: number;
+}
+
+export interface ConstellationPoint {
+  x: number;
+  y: number;
+}
+
+export interface ConstellationEdge {
+  p1: ConstellationPoint;
+  p2: ConstellationPoint;
+}
+
+export interface ConstellationData {
+  points: ConstellationPoint[];
+  edges: ConstellationEdge[];
+  triangles?: [number, number, number][];
+}
+
+export type SkeletonData = Record<number, ConstellationData>;
+
+export interface IpcResponse<T> {
   success: boolean;
   data?: T;
   error?: string;
@@ -216,7 +249,7 @@ export interface SaveFileInfo {
 }
 
 // Window API augmentation for Electron
-interface IAstrolabeAPI {
+export interface IAstrolabeAPI {
   selectSaveDirectory: () => Promise<IpcResponse<string>>;
   listSavesDirectory: (dirPath: string) => Promise<IpcResponse<SaveFileInfo[]>>;
   loadJsonFile: (filePath: string) => Promise<IpcResponse<CrystalSphere>>;
@@ -225,14 +258,14 @@ interface IAstrolabeAPI {
   getDefaultSaveDirectory: () => Promise<IpcResponse<string>>;
   listShapesDirectory: () => Promise<IpcResponse<string[]>>;
   loadShape: (shapeName: string) => Promise<IpcResponse<string>>;
-  loadShapeSkeleton: (shapeName: string) => Promise<IpcResponse<any>>;
-  saveCustomShape: (data: { shapeName: string; svgContent: string; skeletonData: any }) => Promise<IpcResponse<void>>;
+  loadShapeSkeleton: (shapeName: string) => Promise<IpcResponse<SkeletonData>>;
+  saveCustomShape: (data: { shapeName: string; svgContent: string; skeletonData: SkeletonData }) => Promise<IpcResponse<void>>;
   deleteCustomShape: (shapeName: string) => Promise<IpcResponse<void>>;
-  generateImageFromPrompt: (data: { prompt: string; provider: 'gemini' | 'openai'; apiKey: string }) => Promise<IpcResponse<string>>;
-  traceAndSkeletonize: (data: { imageBase64: string; traceParams: { turnpolicy?: number; turdsize?: number; alphamax?: number; algorithm?: 'thinning' | 'triangulation' } }) => Promise<IpcResponse<{ svgContent: string; skeletonData: any }>>;
+  generateImageFromPrompt: (data: { prompt: string; provider: AiProvider; apiKey: string }) => Promise<IpcResponse<string>>;
+  traceAndSkeletonize: (data: { imageBase64: string; traceParams: { turnpolicy?: number; turdsize?: number; alphamax?: number; algorithm?: SkeletonAlgorithm } }) => Promise<IpcResponse<{ svgContent: string; skeletonData: SkeletonData }>>;
   selectImageFile: () => Promise<IpcResponse<{ base64Data: string; filename: string }>>;
-  onBackendError: (callback: (data: { type: string; message: string; stack?: string }) => void) => void;
-  onMenuAction: (callback: (action: string) => void) => void;
+  onBackendError: (callback: (data: { type: string; message: string; stack?: string }) => void) => (() => void) | void;
+  onMenuAction: (callback: (action: string) => void) => (() => void) | void;
 }
 
 declare global {

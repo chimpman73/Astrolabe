@@ -1,4 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useSystemStore } from '../store/useSystemStore';
 import { Play, Pause, FastForward, RotateCcw, Download, ZoomIn, ZoomOut, Maximize, ChevronLeft, Sparkles } from 'lucide-react';
 import { NavChartCanvas, NavChartCanvasHandle } from './NavChartCanvas';
@@ -15,7 +16,15 @@ export const NavChartView: React.FC<NavChartViewProps> = ({ onCollapse }) => {
     advanceSystemDate,
     generateDecorations,
     activeSphere
-  } = useSystemStore();
+  } = useSystemStore(
+    useShallow((s) => ({
+      currentSystemDate: s.currentSystemDate,
+      setCurrentSystemDate: s.setCurrentSystemDate,
+      advanceSystemDate: s.advanceSystemDate,
+      generateDecorations: s.generateDecorations,
+      activeSphere: s.activeSphere,
+    }))
+  );
 
   const canvasRef = useRef<NavChartCanvasHandle>(null);
 
@@ -58,57 +67,60 @@ export const NavChartView: React.FC<NavChartViewProps> = ({ onCollapse }) => {
   }, [isPlaying, playSpeed, advanceSystemDate]);
 
   return (
-    <div className="navchart-view-content flex-1 flex flex-col h-full w-full">
-      
+    <div className="navchart-view-content">
       {/* Toolbar Overlay */}
-      <div className="save-manager-header w-full" style={{ marginBottom: 0 }}>
-        
+      <div className="save-manager-header panel-header-full navchart-toolbar">
         <div className="save-manager-header-title">
           {onCollapse && (
             <button
+              type="button"
               onClick={onCollapse}
               className="save-manager-collapse-btn"
               title="Collapse Map Panel"
+              aria-label="Collapse Map Panel"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft size={14} />
             </button>
           )}
-          <h4 className="font-title text-xs font-bold tracking-wider text-[var(--color-text-main)] whitespace-nowrap">
+          <h4 className="font-title panel-header-heading">
             Navigation Chart
           </h4>
-          
-          <div className="w-[1px] h-4 bg-[var(--color-border-parchment)] mx-1" />
+
+          <div className="toolbar-divider" />
 
           {/* Speed Controls */}
-          <div className="flex items-center gap-1 ml-1">
+          <div className="toolbar-group">
             <button
+              type="button"
               onClick={() => setIsPlaying(!isPlaying)}
-              className="p-1 rounded bg-[var(--color-border-parchment)] hover:bg-[var(--color-accent-gold)] transition-colors text-[var(--color-text-main)]"
+              className="toolbar-icon-btn toolbar-icon-btn--accent"
               title={isPlaying ? 'Pause Animation' : 'Play Animation'}
             >
-              {isPlaying ? <Pause className="w-3 h-3 fill-current" /> : <Play className="w-3 h-3 fill-current" />}
+              {isPlaying ? <Pause size={12} fill="currentColor" /> : <Play size={12} fill="currentColor" />}
             </button>
             <button
+              type="button"
               onClick={() => advanceSystemDate(10)}
-              className="p-1 rounded bg-[var(--color-bg-base)] hover:bg-[var(--color-border-parchment)] transition-colors"
+              className="toolbar-icon-btn"
               title="Forward 10 Days"
             >
-              <FastForward className="w-3 h-3" />
+              <FastForward size={12} />
             </button>
             <button
+              type="button"
               onClick={() => setCurrentSystemDate(0)}
-              className="p-1 rounded bg-[var(--color-bg-base)] hover:bg-[var(--color-border-parchment)] transition-colors"
+              className="toolbar-icon-btn"
               title="Reset Timeline"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw size={12} />
             </button>
 
-            <div className="flex items-center gap-1 ml-2 shrink-0">
-              <span className="text-[9px] font-semibold text-[var(--color-text-muted)]">SPEED:</span>
+            <div className="toolbar-speed-group">
+              <span className="toolbar-label">SPEED:</span>
               <select
                 value={playSpeed}
                 onChange={(e) => setPlaySpeed(Number(e.target.value))}
-                className="p-0.5 text-[10px] bg-[var(--color-bg-base)] scroll-border"
+                className="toolbar-select scroll-border"
               >
                 <option value={0.1}>0.1x</option>
                 <option value={0.5}>0.5x</option>
@@ -119,14 +131,14 @@ export const NavChartView: React.FC<NavChartViewProps> = ({ onCollapse }) => {
             </div>
           </div>
 
-          <div className="w-[1px] h-4 bg-[var(--color-border-parchment)] mx-2" />
+          <div className="toolbar-divider" />
 
           {/* Calendar Date (Editable) */}
-          <div className="flex items-center gap-1 hidden md:flex text-[10px] font-semibold mr-3">
-            <span className="text-[var(--color-text-muted)] uppercase mr-1">{activeSphere?.epoch || 'AC'}</span>
+          <div className="toolbar-date-group">
+            <span className="toolbar-label">{activeSphere?.epoch || 'AC'}</span>
             <input
               type="number"
-              className="font-mono text-xs text-[var(--color-accent-red)] bg-transparent border-b border-transparent hover:border-[var(--color-border-parchment)] focus:border-[var(--color-accent-gold)] focus:outline-none w-14 text-center"
+              className="toolbar-date-input toolbar-date-input--year"
               value={displayedYear}
               onChange={e => {
                 const yr = parseInt(e.target.value, 10);
@@ -137,12 +149,12 @@ export const NavChartView: React.FC<NavChartViewProps> = ({ onCollapse }) => {
                 }
               }}
             />
-            <span className="text-[var(--color-text-muted)] mx-1">Day</span>
+            <span className="toolbar-label">Day</span>
             <input
               type="number"
               min="1"
               max="365"
-              className="font-mono text-xs text-[var(--color-accent-red)] bg-transparent border-b border-transparent hover:border-[var(--color-border-parchment)] focus:border-[var(--color-accent-gold)] focus:outline-none w-10 text-center"
+              className="toolbar-date-input toolbar-date-input--day"
               value={displayedDay}
               onChange={e => {
                 const dy = parseInt(e.target.value, 10);
@@ -157,28 +169,31 @@ export const NavChartView: React.FC<NavChartViewProps> = ({ onCollapse }) => {
         </div>
 
         {/* Map navigation and theme items */}
-        <div className="flex items-center gap-2">
-          <span className="text-[9px] font-bold text-[var(--color-text-muted)] uppercase mr-1 hidden sm:inline">Skin:</span>
+        <div className="toolbar-group">
+          <span className="toolbar-label">Skin:</span>
           <button
+            type="button"
             onClick={() => setMapTheme('parchment')}
-            className={`px-1.5 py-0.5 border border-[var(--color-border-parchment)] text-[9px] ${mapTheme === 'parchment' ? 'bg-[var(--color-accent-gold)] text-[#2b2316] font-semibold' : 'bg-transparent text-[var(--color-text-muted)]'}`}
+            className={`toolbar-skin-btn ${mapTheme === 'parchment' ? 'is-parchment' : ''}`}
           >
             Vellum
           </button>
           <button
+            type="button"
             onClick={() => setMapTheme('space')}
-            className={`px-1.5 py-0.5 border border-[var(--color-border-parchment)] text-[9px] ${mapTheme === 'space' ? 'bg-blue-600 text-white font-semibold' : 'bg-transparent text-[var(--color-text-muted)]'}`}
+            className={`toolbar-skin-btn ${mapTheme === 'space' ? 'is-space' : ''}`}
           >
             Starfield
           </button>
 
-          <div className="w-[1px] h-4 bg-[var(--color-border-parchment)] mx-1" />
+          <div className="toolbar-divider" />
 
           {mapTheme === 'parchment' && (
             <button
+              type="button"
               onClick={() => {
                 let maxDist = 0.1;
-                (activeSphere ? getAllSystemObjects(activeSphere as any) : []).forEach((o: any) => {
+                (activeSphere ? getAllSystemObjects(activeSphere) : []).forEach((o) => {
                   if (o.type === 'note' || o.type === 'legend' || o.type === 'constellation') return;
                   const dist = (o.distanceOrbited || 0) * (activeSphere?.orbitalDrawStrength || 1);
                   if (dist > maxDist) maxDist = dist;
@@ -186,38 +201,42 @@ export const NavChartView: React.FC<NavChartViewProps> = ({ onCollapse }) => {
                 generateDecorations(maxDist * 2);
               }}
               title="Regenerate Parchment Stains"
-              className="flex items-center gap-1 px-1.5 py-0.5 scroll-border bg-[var(--color-bg-base)] hover:bg-[var(--color-border-parchment)] transition-colors text-[9px] font-semibold text-[var(--color-text-muted)]"
+              className="compact-toggle-btn scroll-border"
             >
-              <Sparkles className="w-3 h-3 text-[var(--color-accent-gold)]" /> Stains
+              <Sparkles size={12} /> Stains
             </button>
           )}
 
           <button
+            type="button"
             onClick={() => canvasRef.current?.handleZoom(1.2)}
             title="Zoom In"
-            className="p-1 scroll-border bg-[var(--color-bg-base)] hover:bg-[var(--color-border-parchment)] transition-colors"
+            className="toolbar-icon-btn scroll-border"
           >
-            <ZoomIn className="w-3 h-3" />
+            <ZoomIn size={12} />
           </button>
           <button
+            type="button"
             onClick={() => canvasRef.current?.handleZoom(0.8)}
             title="Zoom Out"
-            className="p-1 scroll-border bg-[var(--color-bg-base)] hover:bg-[var(--color-border-parchment)] transition-colors"
+            className="toolbar-icon-btn scroll-border"
           >
-            <ZoomOut className="w-3 h-3" />
+            <ZoomOut size={12} />
           </button>
           <button
+            type="button"
             onClick={() => canvasRef.current?.handleAutoFit()}
             title="Auto-Fit System"
-            className="p-1 scroll-border bg-[var(--color-bg-base)] hover:bg-[var(--color-border-parchment)] transition-colors"
+            className="toolbar-icon-btn scroll-border"
           >
-            <Maximize className="w-3 h-3" />
+            <Maximize size={12} />
           </button>
           <button
+            type="button"
             onClick={() => canvasRef.current?.handleExport()}
-            className="flex items-center gap-1 px-2 py-0.5 bg-[var(--color-accent-gold)] text-[#2b2316] font-title font-bold text-[9px] rounded hover:brightness-95 transition-all shadow-sm"
+            className="compact-export-btn"
           >
-            <Download className="w-2.5 h-2.5" /> Export
+            <Download size={11} /> Export
           </button>
         </div>
       </div>

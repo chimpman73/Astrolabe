@@ -1,11 +1,14 @@
-import { useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
+import { useRef, useEffect, useMemo, forwardRef, useImperativeHandle } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { CelestialObject } from '../../types/astrolabe';
 import { useFontsLoaded } from '../hooks/useFontsLoaded';
 import { useSystemStore } from '../store/useSystemStore';
 import { getAllSystemObjects } from '../utils/orbitMath';
 import { saveCanvasExport } from '../utils/exportHelper';
-import { drawBookmark } from '../renderers/SimpleVertBookmarkRenderer';
+import { SimpleVertBookmarkRenderer } from '../renderers/SimpleVertBookmarkRenderer';
 import { vellumBookmarkStyleConfig, spaceBookmarkStyleConfig } from '../renderers/BookmarkStyleConfigs';
 import { ScaleManager } from '../utils/ScaleManager';
+import { buildObjectIndex, isGroupHidden, isPrimaryObject } from '../utils/sphereLayout';
 
 export interface BookmarkCanvasHandle {
   handleExport: () => Promise<void>;
@@ -19,63 +22,83 @@ export const BookmarkCanvas = forwardRef<BookmarkCanvasHandle>((_props, ref) => 
     bookmarkShowDistance,
     setToastMessage,
     viewMode,
-  } = useSystemStore();
+  } = useSystemStore(
+    useShallow((s) => ({
+      activeSphere: s.activeSphere,
+      bookmarkBackgroundMode: s.bookmarkBackgroundMode,
+      bookmarkShowShell: s.bookmarkShowShell,
+      bookmarkShowDistance: s.bookmarkShowDistance,
+      setToastMessage: s.setToastMessage,
+      viewMode: s.viewMode,
+    }))
+  );
 
   const fontsLoaded = useFontsLoaded();
-
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const allObjects = activeSphere ? getAllSystemObjects(activeSphere) : [];
+  const renderersRef = useRef<{
+    dark: SimpleVertBookmarkRenderer;
+    light: SimpleVertBookmarkRenderer;
+  } | null>(null);
+  if (!renderersRef.current) {
+    renderersRef.current = {
+      dark: new SimpleVertBookmarkRenderer(spaceBookmarkStyleConfig),
+      light: new SimpleVertBookmarkRenderer(vellumBookmarkStyleConfig),
+    };
+  }
 
-  const isPrimary = (obj: any) => {
-    if (!obj.orbitedObjectName) return true;
-    const parent = allObjects.find((o) => o.id === obj.orbitedObjectName || o.name === obj.orbitedObjectName);
-    if (parent && !parent.orbitedObjectName && parent.distanceOrbited === 0) return true;
-    return false;
-  };
+  const {
+    planetaryObjects,
+    shellBasisDistance,
+    absoluteMaxDistance,
+    visibleMaxDistance,
+  } = useMemo(() => {
+    const allObjects = activeSphere ? getAllSystemObjects(activeSphere) : [];
+    const objectIndex = buildObjectIndex(allObjects);
 
-  const isGroupHidden = (groupId?: string) => {
-    if (!groupId) return false;
-    const group = allObjects.find((o) => o.type === 'group' && (o.id === groupId || o.name === groupId));
-    return group ? (group.isHidden || (viewMode !== 'DM' && group.isDMOnly)) : false;
-  };
+    const isValidBookmarkObject = (obj: CelestialObject) =>
+      (obj.distanceOrbited ?? -1) >= 0 &&
+      isPrimaryObject(obj, objectIndex) &&
+      obj.type !== 'constellation' &&
+      obj.type !== 'group' &&
+      obj.type !== 'note' &&
+      obj.type !== 'legend';
 
-  const isValidBookmarkObject = (obj: any) => 
-    obj.distanceOrbited >= 0 && isPrimary(obj) && obj.type !== 'constellation' && obj.type !== 'group' && obj.type !== 'note' && obj.type !== 'legend';
+    const planetary = activeSphere
+      ? allObjects.filter(
+          (obj) =>
+            isValidBookmarkObject(obj) &&
+            !obj.isHidden &&
+            (viewMode === 'DM' || !obj.isDMOnly) &&
+            !isGroupHidden(obj.groupId || obj.groupName, objectIndex, viewMode)
+        )
+      : [];
 
-  // Filter objects to only those that orbit the central point (0,0) or orbit a body at (0,0)
-  const planetaryObjects = activeSphere
-    ? allObjects.filter((obj) => 
-        isValidBookmarkObject(obj) && !obj.isHidden && (viewMode === 'DM' || !obj.isDMOnly) && !isGroupHidden(obj.groupId)
-      )
-    : [];
+    const shellBasis = activeSphere
+      ? allObjects
+          .filter((obj) => isValidBookmarkObject(obj) && obj.affectsShellBoundary !== false)
+          .reduce((max, obj) => Math.max(max, ScaleManager.getPhysicalReachAU(obj)), 0.1)
+      : 0.1;
 
-  const shellBasisDistance = activeSphere 
-    ? allObjects
-        .filter((obj) => isValidBookmarkObject(obj) && obj.affectsShellBoundary !== false)
-        .reduce((max, obj) => {
-          const reach = ScaleManager.getPhysicalReachAU(obj);
-          return Math.max(max, reach);
-        }, 0.1)
-    : 0.1;
+    const absMax = activeSphere
+      ? allObjects
+          .filter((obj) => isValidBookmarkObject(obj))
+          .reduce((max, obj) => Math.max(max, ScaleManager.getPhysicalReachAU(obj)), 0.1)
+      : 0.1;
 
-  const absoluteMaxDistance = activeSphere 
-    ? allObjects
-        .filter((obj) => isValidBookmarkObject(obj))
-        .reduce((max, obj) => {
-          const reach = ScaleManager.getPhysicalReachAU(obj);
-          return Math.max(max, reach);
-        }, 0.1)
-    : 0.1;
+    const visMax = planetary.reduce(
+      (max, obj) => Math.max(max, ScaleManager.getPhysicalReachAU(obj)),
+      0.1
+    );
 
-  const visibleMaxDistance = planetaryObjects.reduce((max, obj) => {
-    const reach = ScaleManager.getPhysicalReachAU(obj);
-    return Math.max(max, reach);
-  }, 0.1);
+    return {
+      planetaryObjects: planetary,
+      shellBasisDistance: shellBasis,
+      absoluteMaxDistance: absMax,
+      visibleMaxDistance: visMax,
+    };
+  }, [activeSphere, viewMode]);
 
-  // Unified Draw Function for rendering on both Screen and Export canvas is extracted to SimpleVertBookmarkRenderer.ts
-
-  // Re-draw on UI canvas when configuration changes
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -83,19 +106,36 @@ export const BookmarkCanvas = forwardRef<BookmarkCanvasHandle>((_props, ref) => 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const config = bookmarkBackgroundMode === 'dark' ? spaceBookmarkStyleConfig : vellumBookmarkStyleConfig;
+    const renderer =
+      bookmarkBackgroundMode === 'dark'
+        ? renderersRef.current!.dark
+        : renderersRef.current!.light;
 
-    // Redraw using canvas layout coordinates
-    drawBookmark(
-      ctx, canvas.width, canvas.height, config, 
-      bookmarkShowShell, bookmarkShowDistance, 
-      activeSphere, planetaryObjects, shellBasisDistance, absoluteMaxDistance, visibleMaxDistance
-    );
-  }, [activeSphere, bookmarkBackgroundMode, bookmarkShowShell, bookmarkShowDistance, planetaryObjects, fontsLoaded]);
+    renderer.render({
+      ctx,
+      width: canvas.width,
+      height: canvas.height,
+      showShell: bookmarkShowShell,
+      showDistance: bookmarkShowDistance,
+      activeSphere,
+      planetaryObjects,
+      shellBasisDistance,
+      absoluteMaxDistance,
+      visibleMaxDistance,
+    });
+  }, [
+    activeSphere,
+    bookmarkBackgroundMode,
+    bookmarkShowShell,
+    bookmarkShowDistance,
+    planetaryObjects,
+    shellBasisDistance,
+    absoluteMaxDistance,
+    visibleMaxDistance,
+    fontsLoaded,
+  ]);
 
   const handleExport = async () => {
-    // High-DPI Export: Bookmark is 3 inches wide x 11 inches tall.
-    // 300 DPI = 900px wide by 3300px tall
     const exportWidth = 900;
     const exportHeight = 3300;
 
@@ -106,14 +146,23 @@ export const BookmarkCanvas = forwardRef<BookmarkCanvasHandle>((_props, ref) => 
     const ctx = exportCanvas.getContext('2d');
     if (!ctx) return;
 
-    const config = bookmarkBackgroundMode === 'dark' ? spaceBookmarkStyleConfig : vellumBookmarkStyleConfig;
+    const renderer =
+      bookmarkBackgroundMode === 'dark'
+        ? renderersRef.current!.dark
+        : renderersRef.current!.light;
 
-    // Draw high quality
-    drawBookmark(
-      ctx, exportWidth, exportHeight, config, 
-      bookmarkShowShell, bookmarkShowDistance,
-      activeSphere, planetaryObjects, shellBasisDistance, absoluteMaxDistance, visibleMaxDistance
-    );
+    renderer.render({
+      ctx,
+      width: exportWidth,
+      height: exportHeight,
+      showShell: bookmarkShowShell,
+      showDistance: bookmarkShowDistance,
+      activeSphere,
+      planetaryObjects,
+      shellBasisDistance,
+      absoluteMaxDistance,
+      visibleMaxDistance,
+    });
 
     const dataUrl = exportCanvas.toDataURL('image/png');
     const defaultName = `${activeSphere?.sphereName.toLowerCase().replace(/[^a-z0-9]/g, '_')}_bookmark.png`;
@@ -127,12 +176,7 @@ export const BookmarkCanvas = forwardRef<BookmarkCanvasHandle>((_props, ref) => 
 
   return (
     <div className="bookmark-canvas-wrapper">
-      <canvas
-        ref={canvasRef}
-        width={300}
-        height={900}
-        className="bookmark-canvas"
-      />
+      <canvas ref={canvasRef} width={300} height={900} className="bookmark-canvas" />
     </div>
   );
 });

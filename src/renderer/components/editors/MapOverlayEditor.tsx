@@ -119,7 +119,7 @@ export const MapOverlayEditor: React.FC<MapOverlayEditorProps> = ({ obj, handleU
               className="editor-input"
               style={{ flex: '1 1 0%', minWidth: 0 }}
               value={obj.noteMaxWidth ?? 120}
-              onChange={e => handleUpdateObject(id, { noteMaxWidth: parseInt(e.target.value, 10) || 120 })}
+              onChange={e => { const v = parseInt(e.target.value, 10); handleUpdateObject(id, { noteMaxWidth: Number.isNaN(v) ? 120 : v }); }}
               title="Max Width (px)"
             />
             <input
@@ -130,7 +130,7 @@ export const MapOverlayEditor: React.FC<MapOverlayEditorProps> = ({ obj, handleU
               className="editor-input"
               style={{ flex: '1 1 0%', minWidth: 0 }}
               value={obj.noteMaxHeight ?? 60}
-              onChange={e => handleUpdateObject(id, { noteMaxHeight: parseInt(e.target.value, 10) || 60 })}
+              onChange={e => { const v = parseInt(e.target.value, 10); handleUpdateObject(id, { noteMaxHeight: Number.isNaN(v) ? 60 : v }); }}
               title="Max Height (px)"
             />
           </div>
@@ -185,7 +185,7 @@ export const MapOverlayEditor: React.FC<MapOverlayEditorProps> = ({ obj, handleU
             className="editor-input"
             style={{ flex: '1 1 0%', minWidth: 0 }}
             value={obj.type === 'note' ? (obj.noteFontSize ?? 16) : (obj.legendFontSize ?? 16)}
-            onChange={e => handleUpdateObject(id, obj.type === 'note' ? { noteFontSize: parseInt(e.target.value, 10) || 16 } : { legendFontSize: parseInt(e.target.value, 10) || 16 })}
+            onChange={e => { const v = parseInt(e.target.value, 10); const size = Number.isNaN(v) ? 16 : v; handleUpdateObject(id, obj.type === 'note' ? { noteFontSize: size } : { legendFontSize: size }); }}
             title="Font Size (px)"
           />
         </div>

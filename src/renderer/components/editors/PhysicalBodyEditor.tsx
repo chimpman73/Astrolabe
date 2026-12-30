@@ -1,28 +1,13 @@
 import React from 'react';
-import { CelestialObject, CelestialObjectType, WorldShape, ElementAffinity, IPhysicalBody } from '../../../types/astrolabe';
-import { getElementColor } from '../../utils/canvasRenderer';
+import { CelestialObject, CelestialObjectType, IPhysicalBody } from '../../../types/astrolabe';
 import { SizeClassEditor } from './common/SizeClassEditor';
 import { CustomShapeSelector } from './common/CustomShapeSelector';
 import { OrbitEditor } from './common/OrbitEditor';
 import { LoreEditor } from './common/LoreEditor';
-
 import { CollapsibleSection } from './common/CollapsibleSection';
-
-import fireSvgUrl from '../../../../assets/elements/fire.svg';
-import waterSvgUrl from '../../../../assets/elements/water.svg';
-import earthSvgUrl from '../../../../assets/elements/earth.svg';
-import airSvgUrl from '../../../../assets/elements/air.svg';
-import mixedSvgUrl from '../../../../assets/elements/mixed.svg';
-import noneSvgUrl from '../../../../assets/elements/none.svg';
-
-const elementSvgUrls: Record<string, string> = {
-  fire: fireSvgUrl,
-  water: waterSvgUrl,
-  earth: earthSvgUrl,
-  air: airSvgUrl,
-  mixed: mixedSvgUrl,
-  none: noneSvgUrl,
-};
+import { ElementAffinitySelect } from './common/ElementAffinitySelect';
+import { WorldShapeSelect } from './common/WorldShapeSelect';
+import { FormRow } from './common/FormRow';
 
 interface PhysicalBodyEditorProps {
   obj: IPhysicalBody;
@@ -37,8 +22,8 @@ export const PhysicalBodyEditor: React.FC<PhysicalBodyEditorProps> = ({ obj, all
     <>
       <CollapsibleSection title="Classification & Appearance">
 
-      <div className="flex gap-2">
-        <div className="editor-form-group flex-1">
+      <div className="editor-inline-row">
+        <div className="editor-form-group editor-col">
           <label>Type</label>
           <select 
             className="editor-select"
@@ -78,41 +63,11 @@ export const PhysicalBodyEditor: React.FC<PhysicalBodyEditorProps> = ({ obj, all
           </select>
         </div>
 
-        <div className="editor-form-group flex-1">
-          <label>
-            Element Affinity
-            {obj.elementAffinity && (
-              <span
-                style={{
-                  display: 'inline-block',
-                  marginLeft: '6px',
-                  width: '14px',
-                  height: '14px',
-                  backgroundColor: getElementColor(obj.elementAffinity) || '#fff',
-                  WebkitMaskImage: `url("${elementSvgUrls[obj.elementAffinity] || ''}")`,
-                  WebkitMaskSize: 'contain',
-                  WebkitMaskRepeat: 'no-repeat',
-                  WebkitMaskPosition: 'center',
-                  verticalAlign: 'middle',
-                }}
-                title={`${obj.elementAffinity} icon`}
-              />
-            )}
-          </label>
-          <select
-            className="editor-select"
-            value={obj.elementAffinity ?? ''}
-            onChange={e => handleUpdateObject(id, { elementAffinity: (e.target.value || null) as ElementAffinity | null })}
-          >
-            <option value="">None</option>
-            <option value="fire">🔥 Fire</option>
-            <option value="water">💧 Water</option>
-            <option value="earth">🪨 Earth</option>
-            <option value="air">💨 Air</option>
-            <option value="mixed">🌿 Mixed</option>
-            <option value="none">⋄ No Affinity</option>
-          </select>
-        </div>
+        <ElementAffinitySelect
+          value={obj.elementAffinity}
+          onChange={(elementAffinity) => handleUpdateObject(id, { elementAffinity })}
+          showIcon={true}
+        />
       </div>
 
       <SizeClassEditor
@@ -125,38 +80,14 @@ export const PhysicalBodyEditor: React.FC<PhysicalBodyEditorProps> = ({ obj, all
       />
 
       {obj.type !== 'living_world' && (
-        <div className="flex gap-2">
-          <div className="editor-form-group flex-1">
+        <FormRow>
+          <div className="editor-form-group editor-col">
             <label>World Shape</label>
-            {obj.type === 'station' ? (
-              <select
-                className="editor-select"
-                value={obj.worldShape ?? 'ring'}
-                onChange={e => handleUpdateObject(id, { worldShape: e.target.value as WorldShape })}
-              >
-                <option value="ring">◎ Ring</option>
-                <option value="cylinder">▱ Cylinder</option>
-                <option value="ship">⬖ Ship</option>
-                <option value="castle">🏰 Castle</option>
-                <option value="skull">💀 Skull</option>
-              </select>
-            ) : (
-              <select
-                className="editor-select"
-                value={obj.worldShape ?? 'sphere'}
-                onChange={e => handleUpdateObject(id, { worldShape: e.target.value as WorldShape })}
-              >
-                <option value="sphere">● Sphere (Default)</option>
-                <option value="disc">⬡ Disc World</option>
-                <option value="pyramid">△ Pyramid World</option>
-                <option value="cluster">⊛ Cluster World</option>
-                <option value="irregular">✦ Irregular</option>
-                <option value="elliptical">⬭ Elliptical</option>
-                <option value="rectangular">▭ Rectangular</option>
-                <option value="hollow_world">◎ Hollow World</option>
-                <option value="custom">⚙️ Custom SVG</option>
-              </select>
-            )}
+            <WorldShapeSelect
+              value={obj.worldShape}
+              mode={obj.type === 'station' ? 'station' : 'world'}
+              onChange={(worldShape) => handleUpdateObject(id, { worldShape })}
+            />
           </div>
 
           {obj.worldShape === 'custom' && (
@@ -166,11 +97,11 @@ export const PhysicalBodyEditor: React.FC<PhysicalBodyEditorProps> = ({ obj, all
               onChange={updated => handleUpdateObject(id, updated)}
             />
           )}
-        </div>
+        </FormRow>
       )}
 
       {obj.type === 'star' && (
-        <div className="editor-form-group border-l-2 border-[var(--color-accent-gold)] pl-2 ml-1">
+        <div className="editor-form-group editor-accent-subsection">
           <label>Corona Size (x) & Alpha</label>
           <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', width: '100%' }}>
             <input
@@ -180,7 +111,7 @@ export const PhysicalBodyEditor: React.FC<PhysicalBodyEditorProps> = ({ obj, all
               className="editor-input"
               style={{ flex: '1 1 0%', minWidth: 0 }}
               value={obj.coronaSize ?? 1.5}
-              onChange={e => handleUpdateObject(id, { coronaSize: parseFloat(e.target.value) || 1.5 })}
+              onChange={e => { const v = parseFloat(e.target.value); handleUpdateObject(id, { coronaSize: Number.isNaN(v) ? 1.5 : v }); }}
             />
             <input
               type="number"
@@ -190,16 +121,16 @@ export const PhysicalBodyEditor: React.FC<PhysicalBodyEditorProps> = ({ obj, all
               className="editor-input"
               style={{ flex: '1 1 0%', minWidth: 0 }}
               value={obj.coronaAlpha ?? 0.3}
-              onChange={e => handleUpdateObject(id, { coronaAlpha: parseFloat(e.target.value) || 0.3 })}
+              onChange={e => { const v = parseFloat(e.target.value); handleUpdateObject(id, { coronaAlpha: Number.isNaN(v) ? 0.3 : v }); }}
             />
           </div>
         </div>
       )}
 
       {obj.type === 'living_world' && (
-        <div className="flex flex-col gap-2 border-l-2 border-[var(--color-accent-gold)] pl-2 ml-1">
-          <div className="flex gap-2">
-            <div className="editor-form-group flex-1">
+        <div className="editor-stack-sm editor-accent-subsection">
+          <div className="editor-inline-row">
+            <div className="editor-form-group editor-col">
               <label>Branch Levels</label>
               <input
                 type="number"
@@ -208,10 +139,10 @@ export const PhysicalBodyEditor: React.FC<PhysicalBodyEditorProps> = ({ obj, all
                 max="6"
                 className="editor-input"
                 value={obj.branchLevels ?? 2}
-                onChange={e => handleUpdateObject(id, { branchLevels: parseInt(e.target.value, 10) || 2 })}
+                onChange={e => { const v = parseInt(e.target.value, 10); handleUpdateObject(id, { branchLevels: Number.isNaN(v) ? 2 : v }); }}
               />
             </div>
-            <div className="editor-form-group flex-1">
+            <div className="editor-form-group editor-col">
               <label>Branch Density</label>
               <input
                 type="number"
@@ -220,12 +151,12 @@ export const PhysicalBodyEditor: React.FC<PhysicalBodyEditorProps> = ({ obj, all
                 max="10"
                 className="editor-input"
                 value={obj.branchDensity ?? 3}
-                onChange={e => handleUpdateObject(id, { branchDensity: parseInt(e.target.value, 10) || 3 })}
+                onChange={e => { const v = parseInt(e.target.value, 10); handleUpdateObject(id, { branchDensity: Number.isNaN(v) ? 3 : v }); }}
               />
             </div>
           </div>
-          <div className="flex gap-2 items-end">
-            <div className="editor-form-group flex-1">
+          <div className="editor-inline-row editor-inline-row--end">
+            <div className="editor-form-group editor-col">
               <label>Branch Bend</label>
               <input
                 type="number"
@@ -237,14 +168,14 @@ export const PhysicalBodyEditor: React.FC<PhysicalBodyEditorProps> = ({ obj, all
                 onChange={e => handleUpdateObject(id, { branchBend: parseFloat(e.target.value) || 0.0 })}
               />
             </div>
-            <div className="editor-form-group flex-1 pb-1">
-              <label className="flex items-center gap-2 cursor-pointer">
+            <div className="editor-form-group editor-col editor-checkbox-col">
+              <label className="editor-checkbox-label">
                 <input
                   type="checkbox"
                   checked={obj.hasLeaves ?? true}
                   onChange={e => handleUpdateObject(id, { hasLeaves: e.target.checked })}
                 />
-                <span className="text-xs">Has Leaves</span>
+                <span>Has Leaves</span>
               </label>
             </div>
           </div>

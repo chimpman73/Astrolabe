@@ -1,33 +1,13 @@
-
-
+import { CelestialObject } from '../../types/astrolabe';
+import { RenderContext } from '../../types/renderer';
 import { CelestialRendererFactory } from '../renderers';
 
-export const drawSolidBody = (
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  obj: any,
-  size: number,
-  bodyFill: string,
-  bodyStroke: string,
-  drawEquatorialDetail: boolean = false,
-  zoom: number = 1,
-  // Add optional advanced cloud/ring context
-  isBookmarkView?: boolean,
-  parentX?: number,
-  parentY?: number,
-  orbitRadius?: number,
-  orbitAngle?: number,
-  bookmarkWidth?: number,
-  bookmarkR?: number,
-  bookmarkCenterY?: number,
-  isExport?: boolean,
-  exportScale?: number
-) => {
+export const drawSolidBody = (context: RenderContext): void => {
+  const { ctx, x, y, obj, parentX, parentY } = context;
   const renderer = CelestialRendererFactory.getRenderer(obj.type);
-  
+
   ctx.save();
-  
+
   // Rotate the canvas around the object's local origin (x, y)
   // so that "up" (negative Y) points outwards away from the parent.
   // We skip this for clouds because they manually render arcs around the parent coordinate space.
@@ -38,34 +18,30 @@ export const drawSolidBody = (
     ctx.translate(-x, -y);
   }
 
-  renderer.draw({
-    ctx, x, y, obj, size, bodyFill, bodyStroke, drawEquatorialDetail, zoom,
-    isBookmarkView, parentX, parentY, orbitRadius, orbitAngle, bookmarkWidth, bookmarkR, bookmarkCenterY,
-    isExport, exportScale
-  });
+  renderer.draw(context);
 
   ctx.restore();
 };
 
-export const getElementColor = (affinity: string | null) => {
+export const getElementColor = (affinity: string | null): string | null => {
   if (!affinity) return null;
   const elementColors: Record<string, string> = {
-    fire: '#eab308', // yellow
-    water: '#3b82f6', // blue
-    earth: '#8b4513', // brown
-    air: '#ffffff', // white
-    mixed: '#22c55e', // green
+    fire: '#eab308',
+    water: '#3b82f6',
+    earth: '#8b4513',
+    air: '#ffffff',
+    mixed: '#22c55e',
   };
   return elementColors[affinity] || null;
 };
 
 export const getBodyColors = (
-  obj: any,
+  obj: CelestialObject,
   isParchment: boolean,
   defaultBg: string,
   defaultStroke: string,
   defaultGold: string
-) => {
+): { bodyFill: string; bodyStroke: string } => {
   let bodyFill = defaultBg;
   let bodyStroke = defaultStroke;
 
@@ -82,8 +58,8 @@ export const getBodyColors = (
   } else if (obj.type === 'living_world') {
     bodyFill = elemColor || (isParchment ? '#7c8e6b' : '#3d5c34');
     bodyStroke = isParchment ? '#4a3d31' : '#6b5443';
-  } else {
-    if (elemColor) bodyFill = elemColor;
+  } else if (elemColor) {
+    bodyFill = elemColor;
   }
 
   return { bodyFill, bodyStroke };
@@ -95,7 +71,7 @@ export const drawStationaryIndicator = (
   y: number,
   size: number,
   color: string
-) => {
+): void => {
   const ds = size + 5;
   ctx.save();
   ctx.beginPath();
@@ -109,4 +85,3 @@ export const drawStationaryIndicator = (
   ctx.stroke();
   ctx.restore();
 };
-

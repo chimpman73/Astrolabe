@@ -2,11 +2,22 @@ const fs = require('fs');
 const cp = require('child_process');
 const path = require('path');
 
-const dir = 'C:/Users/chimp/.gemini/antigravity-ide/brain/ac08eaef-b2d6-40f0-b629-19bc4db84e96';
-const files = fs.readdirSync(dir).filter(f => f.endsWith('.png') && f.includes('_silhouette_'));
+const targetDir = process.argv[2];
+if (!targetDir) {
+  console.error('Usage: node tools/process_all.js <source-images-directory>');
+  process.exit(1);
+}
+
+const resolvedDir = path.resolve(targetDir);
+const projectRoot = path.resolve(__dirname, '..');
+const files = fs.readdirSync(resolvedDir).filter((f) => f.endsWith('.png') && f.includes('_silhouette_'));
 
 for (const file of files) {
   console.log('Processing', file);
-  const fullPath = path.join(dir, file);
-  cp.execSync(`cmd.exe /c npm run generate-shape "${fullPath}"`, {cwd: 'C:/John/Code/Astrolabe', stdio: 'inherit'});
+  const fullPath = path.join(resolvedDir, file);
+  const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  cp.execFileSync(npmCmd, ['run', 'generate-shape', '--', fullPath], {
+    cwd: projectRoot,
+    stdio: 'inherit',
+  });
 }

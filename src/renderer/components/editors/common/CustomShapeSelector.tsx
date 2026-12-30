@@ -11,34 +11,38 @@ interface CustomShapeSelectorProps {
 export const CustomShapeSelector: React.FC<CustomShapeSelectorProps> = ({
   customShapeName,
   shapeRotation,
-  label = "Custom Shape",
+  label = 'Custom Shape',
   onChange,
 }) => {
   return (
-    <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', width: '100%' }}>
-      <div className="editor-form-group flex-1">
-        <label className="flex justify-between items-center w-full">
+    <div className="editor-inline-row">
+      <div className="editor-form-group editor-col">
+        <label className="editor-label-row">
           <span>{label}</span>
         </label>
         <select
-          className="editor-select w-full"
+          className="editor-select editor-full-width"
           value={customShapeName || ''}
-          onChange={e => onChange({ customShapeName: e.target.value, shapeRotation })}
+          onChange={(e) => onChange({ customShapeName: e.target.value, shapeRotation })}
         >
           <option value="">-- Select Shape --</option>
-          {shapeManager.getAvailableShapes().map(shape => (
-            <option key={shape} value={shape}>{shape}</option>
+          {shapeManager.getAvailableShapes().map((shape) => (
+            <option key={shape} value={shape}>
+              {shape}
+            </option>
           ))}
         </select>
       </div>
-      <div className="editor-form-group flex-1">
+      <div className="editor-form-group editor-col">
         <label>Shape Rotation (Deg)</label>
         <input
           type="number"
           step="any"
-          className="editor-input w-full"
+          className="editor-input editor-full-width"
           value={shapeRotation}
-          onChange={e => onChange({ customShapeName, shapeRotation: parseFloat(e.target.value) || 0 })}
+          onChange={(e) =>
+            onChange({ customShapeName, shapeRotation: parseFloat(e.target.value) || 0 })
+          }
           title="Shape Rotation (Degrees)"
           placeholder="0"
         />

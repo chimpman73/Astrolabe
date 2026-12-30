@@ -26,12 +26,11 @@ export const SizeClassEditor: React.FC<SizeClassEditorProps> = ({
     <>
       <div className="editor-form-group">
         <label>{label}</label>
-        <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', width: '100%' }}>
+        <div className="editor-inline-row">
           <select
-            className="editor-select"
-            style={{ flex: '1 1 0%', minWidth: 0 }}
+            className="editor-select editor-col"
             value={sizeClass}
-            onChange={e => {
+            onChange={(e) => {
               const newClass = e.target.value as SizeClass;
               const newUnit = newClass === 'J' ? 'AU' : 'miles';
               onChange({
@@ -52,13 +51,12 @@ export const SizeClassEditor: React.FC<SizeClassEditorProps> = ({
             <option value="I">I (1M-10M mi)</option>
             {sizeUnit && <option value="J">J (&ge; AU)</option>}
           </select>
-          <input 
-            type="number" 
+          <input
+            type="number"
             step="any"
-            className={`editor-input ${!isValid ? 'border-[var(--color-accent-red)] text-[var(--color-accent-red)]' : ''}`}
-            style={{ flex: '1 1 0%', minWidth: 0 }}
+            className={`editor-input editor-col ${!isValid ? 'editor-input--invalid' : ''}`}
             value={physicalSize}
-            onChange={e => {
+            onChange={(e) => {
               onChange({
                 sizeClass,
                 physicalSize: parseFloat(e.target.value) || 0,
@@ -69,9 +67,9 @@ export const SizeClassEditor: React.FC<SizeClassEditorProps> = ({
           />
         </div>
       </div>
-      
+
       {!isValid && (
-        <div className="text-[var(--color-accent-red)] text-[10px] -mt-1 mb-2 px-1 font-bold">
+        <div className="editor-validation-warning">
           Warning: Size is out of bounds for Class {sizeClass}
         </div>
       )}

@@ -1,21 +1,21 @@
 import { useState } from 'react';
 import { NoteNodeId, getNoteNodes, hitTestNoteNodes, getNoteCorners } from '../utils/noteInteractions';
-import { CelestialObject } from '../../types/astrolabe';
+import { CelestialObject, CrystalSphere } from '../../types/astrolabe';
 
 interface UseMapInteractionsParams {
   selectedObjectId: string | null;
   objects: CelestialObject[];
-  activeSphere: any;
+  activeSphere: CrystalSphere | null;
   zoom: number;
   pan: { x: number; y: number };
   baseZoom: number;
   minZoomLimit: number;
-  setZoom: (fn: (z: number) => number) => void;
+  setViewport: React.Dispatch<React.SetStateAction<{ zoom: number; pan: { x: number; y: number } }>>;
   setPan: (fn: (p: { x: number; y: number }) => { x: number; y: number }) => void;
   constrainPan: (p: { x: number; y: number }, z: number) => { x: number; y: number };
   updateCelestialObject: (id: string, updated: Partial<CelestialObject>) => void;
   canvasRef: React.RefObject<HTMLCanvasElement | null>;
-  getAllSystemObjects: (sphere: any) => CelestialObject[];
+  getAllSystemObjects: (sphere: CrystalSphere) => CelestialObject[];
 }
 
 export function useMapInteractions({
@@ -26,7 +26,7 @@ export function useMapInteractions({
   pan,
   baseZoom,
   minZoomLimit,
-  setZoom,
+  setViewport,
   setPan,
   constrainPan,
   updateCelestialObject,
@@ -206,18 +206,14 @@ export function useMapInteractions({
 
     const MAX_ZOOM = 1000;
 
-    setZoom((z) => {
-      const newZoom = Math.min(Math.max(z * zoomFactor, minZoomLimit), MAX_ZOOM);
-      
-      // Calculate new pan to zoom toward mouse
-      const scale = newZoom / z;
+    setViewport((prev) => {
+      const newZoom = Math.min(Math.max(prev.zoom * zoomFactor, minZoomLimit), MAX_ZOOM);
+      const scale = newZoom / prev.zoom;
       const newPan = constrainPan({
-        x: mouseX - (mouseX - pan.x) * scale,
-        y: mouseY - (mouseY - pan.y) * scale,
+        x: mouseX - (mouseX - prev.pan.x) * scale,
+        y: mouseY - (mouseY - prev.pan.y) * scale,
       }, newZoom);
-      
-      setPan(() => newPan);
-      return newZoom;
+      return { zoom: newZoom, pan: newPan };
     });
   };
 

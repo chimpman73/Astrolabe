@@ -1,8 +1,15 @@
 const { app, Menu, dialog, shell, BrowserWindow } = require('electron');
 const path = require('path');
+const { IPC_EVENT_CHANNELS } = require('./ipcContract');
 
 function setupApplicationMenu() {
   const isMac = process.platform === 'darwin';
+  const sendMenuAction = (action) => () => {
+    const focusedWindow = BrowserWindow.getFocusedWindow();
+    if (focusedWindow) {
+      focusedWindow.webContents.send(IPC_EVENT_CHANNELS.MENU_ACTION, action);
+    }
+  };
 
   const template = [
     ...(isMac
@@ -24,66 +31,14 @@ function setupApplicationMenu() {
     {
       label: 'File',
       submenu: [
-        {
-          label: 'New Sphere',
-          accelerator: 'CmdOrCtrl+N',
-          click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow();
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'new-file');
-            }
-          }
-        },
-        {
-          label: 'Open Sphere...',
-          accelerator: 'CmdOrCtrl+O',
-          click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow();
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'open-file');
-            }
-          }
-        },
+        { label: 'New Sphere', accelerator: 'CmdOrCtrl+N', click: sendMenuAction('new-file') },
+        { label: 'Open Sphere...', accelerator: 'CmdOrCtrl+O', click: sendMenuAction('open-file') },
         { type: 'separator' },
-        {
-          label: 'Save',
-          accelerator: 'CmdOrCtrl+S',
-          click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow();
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'save-file');
-            }
-          }
-        },
-        {
-          label: 'Save As...',
-          accelerator: 'CmdOrCtrl+Shift+S',
-          click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow();
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'save-as');
-            }
-          }
-        },
+        { label: 'Save', accelerator: 'CmdOrCtrl+S', click: sendMenuAction('save-file') },
+        { label: 'Save As...', accelerator: 'CmdOrCtrl+Shift+S', click: sendMenuAction('save-as') },
         { type: 'separator' },
-        {
-          label: 'New Custom Shape...',
-          click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow();
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'new-custom-shape');
-            }
-          }
-        },
-        {
-          label: 'Edit Custom Shape...',
-          click: () => {
-            const focusedWindow = BrowserWindow.getFocusedWindow();
-            if (focusedWindow) {
-              focusedWindow.webContents.send('menu-action', 'edit-custom-shape');
-            }
-          }
-        },
+        { label: 'New Custom Shape...', click: sendMenuAction('new-custom-shape') },
+        { label: 'Edit Custom Shape...', click: sendMenuAction('edit-custom-shape') },
         { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' }
       ]
@@ -119,25 +74,31 @@ function setupApplicationMenu() {
             ])
       ]
     },
-    {
-      label: 'View',
-      submenu: [
-        { role: 'reload' },
-        { role: 'forceReload' },
-        { type: 'separator' },
-        { role: 'toggleDevTools' }
-      ]
-    },
+    ...(!app.isPackaged
+      ? [
+          {
+            label: 'View',
+            submenu: [
+              { role: 'reload' },
+              { role: 'forceReload' },
+              { type: 'separator' },
+              { role: 'toggleDevTools' }
+            ]
+          }
+        ]
+      : []),
     {
       label: 'Help',
       submenu: [
         {
           label: 'Documentation / User Manual',
           click: async () => {
-            // Open the local user manual HTML file
             const assetsDir = app.isPackaged ? path.join(process.resourcesPath, 'assets') : path.join(app.getAppPath(), 'assets');
             const manualPath = path.join(assetsDir, 'docs', 'user_manual.html');
-            await shell.openPath(manualPath);
+            const openErr = await shell.openPath(manualPath);
+            if (openErr) {
+              dialog.showErrorBox('Documentation Error', `Unable to open user manual: ${openErr}`);
+            }
           }
         },
         { type: 'separator' },
@@ -150,7 +111,6 @@ function setupApplicationMenu() {
               message: 'Astrolabe System Map',
               detail: `Version: ${app.getVersion()}\nDeveloped for Spelljammer campaigns.`,
               buttons: ['OK'],
-              icon: path.join(app.getAppPath(), 'assets', 'icons', 'icon.png') // fallback if exists
             });
           }
         }

@@ -22,6 +22,7 @@ export interface RenderContext {
   bookmarkCenterY?: number; // y coordinate of center in bookmark view
   isExport?: boolean;
   exportScale?: number;
+  cloudArcScale?: number;
 }
 
 export interface MapStyleContext {
@@ -62,6 +63,23 @@ export interface BookmarkStyleConfig {
   backgroundColor: string;
   strokeColor: string;
   mutedColor: string;
+}
+
+export interface BookmarkRenderContext {
+  ctx: CanvasRenderingContext2D;
+  width: number;
+  height: number;
+  showShell: boolean;
+  showDistance: boolean;
+  activeSphere: import('./astrolabe').CrystalSphere | null;
+  planetaryObjects: CelestialObject[];
+  shellBasisDistance: number;
+  absoluteMaxDistance: number;
+  visibleMaxDistance: number;
+}
+
+export interface IBookmarkRenderer {
+  render(context: BookmarkRenderContext): void;
 }
 
 export interface NavigationChartStyleConfig {

@@ -29,43 +29,47 @@ interface ObjectIconProps {
 
 export const ObjectIcon: React.FC<ObjectIconProps> = ({ type, className = "", size = 32 }) => {
   if (svgUrls[type]) {
-    let colorClass = 'text-gray-500';
+    let iconColor = 'var(--color-text-main)';
     switch (type) {
-      case 'star': colorClass = 'text-yellow-600 dark:text-yellow-400'; break;
-      case 'moon': colorClass = 'text-gray-500 dark:text-gray-400'; break;
-      case 'cloud': colorClass = 'text-blue-400'; break;
-      case 'living_world': colorClass = 'text-green-600 dark:text-green-500'; break;
-      case 'station': colorClass = 'text-slate-400 dark:text-slate-300'; break;
-      case 'asteroid': colorClass = 'text-orange-400 dark:text-orange-300'; break;
-      case 'planet': colorClass = 'text-blue-600 dark:text-blue-400'; break;
-      case 'custom': colorClass = 'text-pink-500'; break;
+      case 'star': iconColor = '#d97706'; break;
+      case 'planet': iconColor = '#2563eb'; break;
+      case 'moon': iconColor = '#64748b'; break;
+      case 'asteroid': iconColor = '#78716c'; break;
+      case 'station': iconColor = '#0891b2'; break;
+      case 'cloud': iconColor = '#6366f1'; break;
+      case 'living_world': iconColor = '#16a34a'; break;
+      case 'custom': iconColor = '#ec4899'; break;
     }
 
     return (
-      <div 
-        className={`${className} ${colorClass}`} 
+      <div
+        className={className}
         style={{
-          backgroundColor: 'currentColor',
+          backgroundColor: iconColor,
           WebkitMaskImage: `url("${svgUrls[type]}")`,
+          maskImage: `url("${svgUrls[type]}")`,
           WebkitMaskSize: 'contain',
+          maskSize: 'contain',
           WebkitMaskRepeat: 'no-repeat',
+          maskRepeat: 'no-repeat',
           WebkitMaskPosition: 'center',
+          maskPosition: 'center',
           display: 'inline-block',
           width: `${size}px`,
           height: `${size}px`,
           minWidth: `${size}px`,
-          flexShrink: 0
+          flexShrink: 0,
         }}
       />
     );
   }
 
-  const iconClass = `${className} w-[${size}px] h-[${size}px] flex-shrink-0`;
+  const commonStyle: React.CSSProperties = { width: size, height: size, flexShrink: 0 };
 
   switch (type) {
-    case 'constellation': return <Sparkles className={`${iconClass} text-purple-400`} style={{ width: size, height: size }} />;
-    case 'group': return <Folder className={`${iconClass} text-[#8b7355]`} style={{ width: size, height: size }} />;
-    case 'note': return <StickyNote className={`${iconClass} text-[#e2b34a]`} style={{ width: size, height: size }} />;
-    default: return <HelpCircle className={`${iconClass} text-gray-500`} style={{ width: size, height: size }} />;
+    case 'constellation': return <Sparkles className={className} style={{ ...commonStyle, color: '#a855f7' }} />;
+    case 'group': return <Folder className={className} style={{ ...commonStyle, color: '#8b7355' }} />;
+    case 'note': return <StickyNote className={className} style={{ ...commonStyle, color: '#e2b34a' }} />;
+    default: return <HelpCircle className={className} style={{ ...commonStyle, color: '#6b7280' }} />;
   }
 };

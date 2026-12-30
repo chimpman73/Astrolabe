@@ -1,4 +1,4 @@
-import { CelestialObject } from '../../types/astrolabe';
+import { CelestialObject, IMapOverlay } from '../../types/astrolabe';
 
 export type NoteNodeId = 'center' | 'rotate' | 'tl' | 'tr' | 'bl' | 'br';
 
@@ -11,7 +11,7 @@ interface NoteNodes {
   br: { x: number; y: number };
 }
 
-export function getNoteCorners(note: any) {
+export function getNoteCorners(note: IMapOverlay) {
   const maxWidth = note.noteMaxWidth || 120;
   const maxHeight = note.noteMaxHeight || 60;
   const halfW = maxWidth / 2;
@@ -32,16 +32,17 @@ export function getNoteNodes(
   baseZoom: number
 ): NoteNodes {
   const isLegend = obj.type === 'legend';
+  const overlay = obj as IMapOverlay;
   const corners = isLegend ? {
     tl: { x: -20, y: -20 },
     tr: { x: 20, y: -20 },
     bl: { x: -20, y: 20 },
     br: { x: 20, y: 20 },
-  } : getNoteCorners(obj);
+  } : getNoteCorners(overlay);
   
-  const dist = isLegend ? (obj.legendDistanceAU || 0) : (obj.noteDistanceAU || 0);
-  const angle = isLegend ? (obj.legendAngle || 0) : (obj.noteAngle || 0);
-  const rot = isLegend ? 0 : (obj.noteRotation || 0);
+  const dist = isLegend ? (overlay.legendDistanceAU || 0) : (overlay.noteDistanceAU || 0);
+  const angle = isLegend ? (overlay.legendAngle || 0) : (overlay.noteAngle || 0);
+  const rot = isLegend ? 0 : (overlay.noteRotation || 0);
 
   // Note position in local space
   const rad = (angle * Math.PI) / 180;
@@ -55,7 +56,7 @@ export function getNoteNodes(
   // To find corners in screen space, we rotate the local offsets by `rot`
   const rotRad = (rot * Math.PI) / 180;
   
-  const overlayScale = zoom / (baseZoom || 1);
+  const overlayScale = (zoom / (baseZoom || 1)) * (isLegend ? (overlay.legendScale || 1) : 1);
 
   const rotatePoint = (offsetX: number, offsetY: number) => {
     const rx = offsetX * Math.cos(rotRad) - offsetY * Math.sin(rotRad);

@@ -1,10 +1,13 @@
 import React from 'react';
-import { CelestialObject, CelestialObjectType, WorldShape, ElementAffinity, IPhenomenon } from '../../../types/astrolabe';
+import { CelestialObject, CelestialObjectType, IPhenomenon } from '../../../types/astrolabe';
 import { SizeClassEditor } from './common/SizeClassEditor';
 import { CustomShapeSelector } from './common/CustomShapeSelector';
 import { OrbitEditor } from './common/OrbitEditor';
 import { LoreEditor } from './common/LoreEditor';
 import { CollapsibleSection } from './common/CollapsibleSection';
+import { ElementAffinitySelect } from './common/ElementAffinitySelect';
+import { WorldShapeSelect } from './common/WorldShapeSelect';
+import { FormRow } from './common/FormRow';
 
 interface PhenomenonEditorProps {
   obj: IPhenomenon;
@@ -19,8 +22,8 @@ export const PhenomenonEditor: React.FC<PhenomenonEditorProps> = ({ obj, allObje
     <>
       <CollapsibleSection title="Classification & Appearance">
 
-      <div className="flex gap-2">
-        <div className="editor-form-group flex-1">
+      <FormRow>
+        <div className="editor-form-group editor-col">
           <label>Type</label>
           <select 
             className="editor-select"
@@ -31,23 +34,11 @@ export const PhenomenonEditor: React.FC<PhenomenonEditorProps> = ({ obj, allObje
           </select>
         </div>
 
-        <div className="editor-form-group flex-1">
-          <label>Element Affinity</label>
-          <select
-            className="editor-select"
-            value={obj.elementAffinity ?? ''}
-            onChange={e => handleUpdateObject(id, { elementAffinity: (e.target.value || null) as ElementAffinity | null })}
-          >
-            <option value="">None</option>
-            <option value="fire">🔥 Fire</option>
-            <option value="water">💧 Water</option>
-            <option value="earth">🪨 Earth</option>
-            <option value="air">💨 Air</option>
-            <option value="mixed">🌿 Mixed</option>
-            <option value="none">⋄ No Affinity</option>
-          </select>
-        </div>
-      </div>
+        <ElementAffinitySelect
+          value={obj.elementAffinity}
+          onChange={(elementAffinity) => handleUpdateObject(id, { elementAffinity })}
+        />
+      </FormRow>
 
       <SizeClassEditor
         sizeClass={obj.sizeClass || 'D'}
@@ -90,39 +81,28 @@ export const PhenomenonEditor: React.FC<PhenomenonEditorProps> = ({ obj, allObje
 
       <div className="editor-form-group">
         <label>Internal Shape & Density</label>
-        <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', width: '100%' }}>
-          <select
-            className="editor-select"
-            style={{ flex: '1 1 0%', minWidth: 0 }}
-            value={obj.cloudObjectShape ?? 'sphere'}
-            onChange={e => handleUpdateObject(id, { cloudObjectShape: e.target.value as WorldShape })}
-            title="Internal Shape"
-          >
-            <option value="sphere">● Sphere (Default)</option>
-            <option value="disc">⬡ Disc</option>
-            <option value="pyramid">△ Pyramid</option>
-            <option value="cluster">⊛ Cluster</option>
-            <option value="irregular">✦ Irregular</option>
-            <option value="elliptical">⬭ Elliptical</option>
-            <option value="rectangular">▭ Rectangular</option>
-            <option value="hollow_world">◎ Hollow World</option>
-            <option value="custom">⚙️ Custom SVG</option>
-          </select>
+        <FormRow>
+          <div className="editor-col">
+            <WorldShapeSelect
+              value={obj.cloudObjectShape}
+              onChange={(cloudObjectShape) => handleUpdateObject(id, { cloudObjectShape })}
+              title="Internal Shape"
+            />
+          </div>
           <input
             type="number"
             step="1"
             min="0"
-            className="editor-input"
-            style={{ flex: '1 1 0%', minWidth: 0 }}
+            className="editor-input editor-col"
             value={obj.cloudObjectDensity ?? 0}
             onChange={e => handleUpdateObject(id, { cloudObjectDensity: parseInt(e.target.value, 10) || 0 })}
             title="Internal Density"
           />
-        </div>
+        </FormRow>
       </div>
 
       {obj.cloudObjectShape === 'custom' && (
-        <div className="editor-form-group border-l-2 border-[var(--color-accent-gold)] pl-2 ml-1">
+        <div className="editor-form-group editor-accent-subsection">
           <CustomShapeSelector
             customShapeName={obj.cloudObjectCustomShapeName ?? ''}
             shapeRotation={obj.cloudObjectShapeRotation ?? 0}
@@ -155,7 +135,7 @@ export const PhenomenonEditor: React.FC<PhenomenonEditorProps> = ({ obj, allObje
           max="359"
           className="editor-input"
           value={obj.arcDegrees ?? 30}
-          onChange={e => handleUpdateObject(id, { arcDegrees: parseFloat(e.target.value) || 30 })}
+          onChange={e => { const v = parseFloat(e.target.value); handleUpdateObject(id, { arcDegrees: Number.isNaN(v) ? 30 : v }); }}
         />
       </div>
 

@@ -1,21 +1,24 @@
-import { ConstellationData } from './constellation/ConstellationStrategy';
+import { ConstellationData, SkeletonData } from '../../types/astrolabe';
 import { OutlineStrategy } from './constellation/OutlineStrategy';
 import { InternalGeometricStrategy } from './constellation/InternalGeometricStrategy';
+import { extractTriangles } from './constellation/extractTriangles';
+
+const MAX_GRAPH_CACHE_ENTRIES = 64;
 
 class ShapeManager {
   #shapeList: string[] = [];
   #pathCache: Map<string, Path2D> = new Map();
   #stringCache: Map<string, string> = new Map();
   #graphCache: Map<string, ConstellationData> = new Map();
-  #skeletonCache: Map<string, Record<number, ConstellationData>> = new Map();
-  #boundsCache: Map<string, {x: number, y: number, w: number, h: number}> = new Map();
+  #skeletonCache: Map<string, SkeletonData> = new Map();
+  #boundsCache: Map<string, { x: number; y: number; w: number; h: number }> = new Map();
   #outlineStrategy = new OutlineStrategy();
   #internalStrategy = new InternalGeometricStrategy();
   #initialized = false;
 
   public async init(): Promise<void> {
     if (this.#initialized) return;
-    if (!window.astrolabeAPI) return; // Silent return for browser web fallback
+    if (!window.astrolabeAPI) return;
     try {
       const response = await window.astrolabeAPI.listShapesDirectory();
       if (!response || !response.success) {
@@ -23,11 +26,10 @@ class ShapeManager {
       }
       if (response.data) {
         this.#shapeList = response.data;
-        // Preload all shapes into cache
-        await Promise.all(this.#shapeList.map(shape => this.#loadAndCacheShape(shape)));
+        await Promise.all(this.#shapeList.map((shape) => this.#loadAndCacheShape(shape)));
       }
       this.#initialized = true;
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error('Failed to initialize ShapeManager', e);
       throw e;
     }
@@ -58,12 +60,12 @@ class ShapeManager {
     return this.#stringCache.get(shapeName) || null;
   }
 
-  public getCachedSkeleton(shapeName: string): any | null {
+  public getCachedSkeleton(shapeName: string): SkeletonData | null {
     if (!shapeName) return null;
     return this.#skeletonCache.get(shapeName) || null;
   }
 
-  public getCachedBounds(shapeName: string): {x: number, y: number, w: number, h: number} | null {
+  public getCachedBounds(shapeName: string): { x: number; y: number; w: number; h: number } | null {
     if (!shapeName) return null;
     if (this.#boundsCache.has(shapeName)) {
       return this.#boundsCache.get(shapeName)!;
@@ -71,10 +73,10 @@ class ShapeManager {
 
     const pathData = this.#stringCache.get(shapeName);
     if (pathData) {
-      const svgNamespace = "http://www.w3.org/2000/svg";
-      const svgElement = document.createElementNS(svgNamespace, "svg");
-      const pathElement = document.createElementNS(svgNamespace, "path");
-      pathElement.setAttribute("d", pathData);
+      const svgNamespace = 'http://www.w3.org/2000/svg';
+      const svgElement = document.createElementNS(svgNamespace, 'svg');
+      const pathElement = document.createElementNS(svgNamespace, 'path');
+      pathElement.setAttribute('d', pathData);
       svgElement.appendChild(pathElement);
       svgElement.style.position = 'absolute';
       svgElement.style.visibility = 'hidden';
@@ -83,15 +85,10 @@ class ShapeManager {
       document.body.appendChild(svgElement);
       try {
         const bbox = pathElement.getBBox();
-        const bounds = {
-          x: bbox.x,
-          y: bbox.y,
-          w: bbox.width,
-          h: bbox.height
-        };
+        const bounds = { x: bbox.x, y: bbox.y, w: bbox.width, h: bbox.height };
         this.#boundsCache.set(shapeName, bounds);
         return bounds;
-      } catch (e) {
+      } catch (e: unknown) {
         console.warn('Failed to get BBox for', shapeName, e);
       } finally {
         document.body.removeChild(svgElement);
@@ -101,8 +98,8 @@ class ShapeManager {
   }
 
   public getConstellationData(
-    shapeName: string, 
-    style: 'outline' | 'internal', 
+    shapeName: string,
+    style: 'outline' | 'internal',
     detailLevel: number,
     seed: string
   ): ConstellationData | null {
@@ -119,63 +116,34 @@ class ShapeManager {
       if (style === 'internal') {
         const skeletons = this.#skeletonCache.get(shapeName);
         if (skeletons) {
-          // Find the closest LOD to the requested detailLevel
-          const availableLods = Object.keys(skeletons).map(Number).sort((a,b)=>a-b);
+          const availableLods = Object.keys(skeletons).map(Number).sort((a, b) => a - b);
           let bestLod = availableLods[0];
           for (const lod of availableLods) {
             if (detailLevel >= lod) bestLod = lod;
           }
           data = skeletons[bestLod];
         } else {
-          // Fallback to runtime generation if no skeleton file exists
           data = this.#internalStrategy.generate(pathData, path2d, detailLevel, seed);
         }
       } else {
         data = this.#outlineStrategy.generate(pathData, path2d, detailLevel, seed);
       }
-      
+
       if (data) {
         if (!data.triangles) {
-          const n = data.points.length;
-          if (n >= 3) {
-            const adj = Array.from({ length: n }, () => new Set<number>());
-            const getPointIndex = (p: { x: number, y: number }): number => {
-              return data.points.findIndex(pt => 
-                Math.abs(pt.x - p.x) < 0.001 && Math.abs(pt.y - p.y) < 0.001
-              );
-            };
-
-            for (const edge of data.edges) {
-              const u = getPointIndex(edge.p1);
-              const v = getPointIndex(edge.p2);
-              if (u !== -1 && v !== -1 && u !== v) {
-                adj[u].add(v);
-                adj[v].add(u);
-              }
-            }
-
-            const triangles: [number, number, number][] = [];
-            for (let i = 0; i < n; i++) {
-              for (const j of adj[i]) {
-                if (j > i) {
-                  for (const k of adj[j]) {
-                    if (k > j && adj[i].has(k)) {
-                      triangles.push([i, j, k]);
-                    }
-                  }
-                }
-              }
-            }
-            data.triangles = triangles;
-          } else {
-            data.triangles = [];
+          data.triangles = extractTriangles(data);
+        }
+        if (this.#graphCache.size >= MAX_GRAPH_CACHE_ENTRIES) {
+          const oldestKey = this.#graphCache.keys().next().value;
+          if (oldestKey !== undefined) {
+            this.#graphCache.delete(oldestKey);
           }
         }
         this.#graphCache.set(cacheKey, data);
         return data;
       }
       return null;
-    } catch (e) {
+    } catch (e: unknown) {
       console.error(`Failed to generate constellation data for shape: ${shapeName}`, e);
       return null;
     }
@@ -193,7 +161,6 @@ class ShapeManager {
           const pathData = match[1];
           this.#stringCache.set(shapeName, pathData);
 
-          // Try fetching the pre-computed skeleton json via IPC
           try {
             if (window.astrolabeAPI?.loadShapeSkeleton) {
               const skelResponse = await window.astrolabeAPI.loadShapeSkeleton(shapeName);
@@ -201,7 +168,7 @@ class ShapeManager {
                 this.#skeletonCache.set(shapeName, skelResponse.data);
               }
             }
-          } catch (e) {
+          } catch {
             // Silently ignore if a shape doesn't have a skeleton file
           }
 
@@ -210,7 +177,7 @@ class ShapeManager {
           return path2d;
         }
       }
-    } catch (e) {
+    } catch (e: unknown) {
       console.error(`Failed to load shape: ${shapeName}`, e);
     }
     return null;

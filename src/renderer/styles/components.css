@@ -1,0 +1,359 @@
+/* Welcome Screen */
+.welcome-screen {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  background-color: var(--color-canvas-bg);
+}
+
+.welcome-screen-icon {
+  color: var(--color-border-parchment);
+  margin-bottom: 1rem;
+}
+
+.welcome-screen-title {
+  font-size: 1.5rem;
+  color: var(--color-text-main);
+  margin-bottom: 0.5rem;
+}
+
+.welcome-screen-desc {
+  color: var(--color-text-muted);
+  max-width: 24rem;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  margin-bottom: 1.5rem;
+}
+
+.welcome-quickstart {
+  background-color: var(--color-bg-panel);
+  padding: 1rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-border-parchment);
+  font-size: 11px;
+  text-align: left;
+  max-width: 20rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: var(--box-shadow-panel);
+}
+
+.welcome-quickstart-heading {
+  font-weight: 700;
+  color: var(--color-accent-red);
+  display: block;
+}
+
+.welcome-kbd {
+  font-weight: 600;
+  font-size: 0.75rem;
+  border: 1px solid var(--color-border-parchment);
+  background-color: #ffffff;
+  color: #2b2316;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+
+.welcome-mono {
+  font-family: monospace;
+  font-weight: 600;
+}
+
+/* Confirm Modal */
+.confirm-modal-message {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--color-text-main);
+  margin: 0.25rem 0;
+}
+
+.btn-danger {
+  padding: 0.45rem 0.9rem;
+  border-radius: 4px;
+  border: 1px solid var(--color-accent-red);
+  background-color: var(--color-accent-red);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.btn-danger:hover {
+  opacity: 0.9;
+}
+
+/* Collapsible Editor Section */
+.collapsible-section {
+  margin-bottom: 0.5rem;
+}
+
+.collapsible-section-header {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--color-border-parchment);
+  padding: 0 0 0.25rem 0;
+  margin-top: 0.75rem;
+  margin-bottom: 0.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  transition: opacity 0.15s ease;
+}
+
+.collapsible-section-header:hover {
+  opacity: 0.8;
+}
+
+.collapsible-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin: 0;
+}
+
+.collapsible-section-chevron {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  margin-right: 0.25rem;
+}
+
+.collapsible-section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Editor Common Layout Helpers */
+.editor-inline-row {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  width: 100%;
+}
+
+.editor-inline-row--end {
+  align-items: flex-end;
+}
+
+.editor-col {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.editor-full-width {
+  width: 100%;
+}
+
+.editor-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.editor-stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.editor-accent-subsection {
+  border-left: 2px solid var(--color-accent-gold);
+  padding-left: 0.5rem;
+  margin-left: 0.25rem;
+}
+
+.editor-card--system-config {
+  margin-bottom: 1rem;
+  border-top: 2px solid var(--color-accent-gold);
+}
+
+.editor-accent-icon {
+  color: var(--color-accent-gold);
+}
+
+/* Orbit Editor */
+.editor-angle-group {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.editor-randomize-btn {
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  background: transparent;
+  border: 1px solid var(--color-border-parchment);
+  color: var(--color-text-muted);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.editor-randomize-btn:hover {
+  background-color: var(--color-accent-gold);
+  color: #2b2316;
+}
+
+.editor-motion-group {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.editor-motion-btn {
+  flex: 1;
+  font-size: 9px;
+  padding: 0.25rem 0.2rem;
+  font-weight: 700;
+  background: transparent;
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-border-parchment);
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.editor-motion-btn:hover {
+  background-color: var(--color-bg-base);
+}
+
+.editor-motion-btn.is-active {
+  background-color: var(--color-accent-gold);
+  color: #2b2316;
+  border-color: var(--color-accent-gold);
+}
+
+.editor-advanced-orbit {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--color-border-parchment);
+}
+
+.editor-accent-label {
+  font-size: 10px;
+  color: var(--color-accent-gold);
+}
+
+.editor-sublabel {
+  font-size: 9px;
+  opacity: 0.8;
+}
+
+.editor-range-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  width: 100%;
+}
+
+.editor-range-input {
+  flex: 1;
+}
+
+.editor-range-value {
+  font-size: 10px;
+  min-width: 1.75rem;
+  text-align: right;
+}
+
+.editor-apsis-summary {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--color-text-muted);
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--color-border-parchment);
+  padding-top: 0.25rem;
+}
+
+/* Validation & Checkboxes */
+.editor-input--invalid {
+  border-color: var(--color-accent-red) !important;
+  color: var(--color-accent-red) !important;
+}
+
+.editor-input--centered {
+  text-align: center;
+}
+
+.editor-validation-warning {
+  color: var(--color-accent-red);
+  font-size: 10px;
+  margin-top: -0.25rem;
+  margin-bottom: 0.5rem;
+  padding: 0 0.25rem;
+  font-weight: 700;
+}
+
+.editor-checkbox-col {
+  padding-bottom: 0.25rem;
+}
+
+.editor-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.editor-checkbox-label--spaced {
+  margin-top: 0.25rem;
+}
+
+.editor-checkbox {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--color-accent-gold);
+}
+
+.editor-checkbox-hint {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+/* Group Editor */
+.editor-group-empty {
+  padding: 1rem;
+  border: 1px dashed var(--color-border-parchment);
+  border-radius: 4px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.editor-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.625rem;
+  background-color: var(--color-bg-base);
+  border-radius: 4px;
+  border: 1px solid var(--color-border-parchment);
+}
+
+.editor-group-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--color-text-main);
+}

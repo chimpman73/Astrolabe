@@ -1,13 +1,15 @@
 import { 
   CrystalSphere, CelestialObject, OrbitDirection, 
-  IPhysicalBody, IPhenomenon, IMapOverlay 
+  IPhysicalBody, IPhenomenon, IMapOverlay, PositionDetails
 } from '../../types/astrolabe';
+
+export type { PositionDetails };
 
 /**
  * Calculates the orbital period (P) in days using Keplerian scaling: P = k * d^1.5.
  * Defaults to k = 365, so a distance of 1.0 (Earth-like) equals 365 days.
  */
-function calculateOrbitalPeriod(distance: number, override?: number): number {
+export function calculateOrbitalPeriod(distance: number, override?: number): number {
   if (override !== undefined && override > 0) return override;
   if (distance <= 0) return 1;
   // Kepler's Third Law approximation: P = 365 * d^1.5
@@ -20,7 +22,7 @@ function calculateOrbitalPeriod(distance: number, override?: number): number {
  * @param isStationary - If true, always returns initialAngle (object is fixed in space).
  * @param direction - 'retrograde' reverses angular velocity, producing clockwise motion.
  */
-function calculateAngle(
+export function calculateAngle(
   initialAngle: number,
   periodDays: number,
   currentDays: number,
@@ -69,12 +71,7 @@ function calculateCoordinates(
   };
 }
 
-export interface PositionDetails {
-  x: number;      // global X position in system scale
-  y: number;      // global Y position in system scale
-  angle: number;  // current active angle in degrees
-  period: number; // active orbital period in days
-}
+// PositionDetails is centrally defined in src/types/astrolabe.ts
 
 /**
  * Helper to recursively flatten celestial bodies with subOrbiters.
@@ -118,8 +115,10 @@ export function flattenPhenomenaTree(
   return flat;
 }
 
-export function getAllSystemObjects(sphere: Pick<CrystalSphere, 'celestialBodies' | 'phenomena' | 'constellations' | 'mapOverlays' | 'groups' | 'objectOrder'>): CelestialObject[] {
-  const parentMap = new Map<string, string>();
+export function getAllSystemObjects(
+  sphere: Pick<CrystalSphere, 'celestialBodies' | 'phenomena' | 'constellations' | 'mapOverlays' | 'groups' | 'objectOrder'>,
+  parentMap: Map<string, string> = new Map()
+): CelestialObject[] {
   const flatBodies = flattenCelestialTree(sphere.celestialBodies || [], parentMap);
   const flatPhenomena = flattenPhenomenaTree(sphere.celestialBodies || [], parentMap);
   
@@ -160,10 +159,11 @@ export function calculateSystemPositions(
   const parentMap = new Map<string, string>(); // child.id -> parent.id
   const nameToIdMap = new Map<string, string>(); // for legacy orbitedObjectName resolving
 
-  // Flatten the nested bodies and phenomena
-  const allObjects = getAllSystemObjects(sphere);
+  // Flatten the nested bodies and phenomena, populating parentMap for nested subOrbiters
+  const allObjects = getAllSystemObjects(sphere, parentMap);
+  const visiting = new Set<string>();
 
-  for (const obj of allObjects as any[]) {
+  for (const obj of allObjects) {
     lookup.set(obj.id, obj);
     nameToIdMap.set(obj.name, obj.id);
   }
@@ -172,9 +172,11 @@ export function calculateSystemPositions(
     if (results[id]) return results[id];
 
     const obj = lookup.get(id);
-    if (!obj) {
+    if (!obj || visiting.has(id)) {
       return { x: 0, y: 0, angle: 0, period: 1 };
     }
+
+    visiting.add(id);
 
     let distanceOrbited = 0;
     let initialAngle = 0;
@@ -188,11 +190,11 @@ export function calculateSystemPositions(
     if ('distanceOrbited' in obj || obj.type === 'constellation') {
       distanceOrbited = obj.distanceOrbited ?? 0;
       initialAngle = obj.initialAngle ?? 0;
-      orbitalPeriodDays = (obj as any).orbitalPeriodDays ?? 0;
-      isStationary = (obj as any).isStationary ?? false;
-      orbitDirection = (obj as any).orbitDirection ?? 'prograde';
-      orbitEccentricity = ('orbitEccentricity' in obj) ? (obj as any).orbitEccentricity ?? 0 : 0;
-      orbitRotation = ('orbitRotation' in obj) ? (obj as any).orbitRotation ?? 0 : 0;
+      orbitalPeriodDays = obj.orbitalPeriodDays ?? 0;
+      isStationary = obj.isStationary ?? false;
+      orbitDirection = obj.orbitDirection ?? 'prograde';
+      orbitEccentricity = obj.orbitEccentricity ?? 0;
+      orbitRotation = obj.orbitRotation ?? 0;
     } else if (obj.type === 'note' || obj.type === 'legend') {
       const ol = obj as IMapOverlay;
       distanceOrbited = (ol.type === 'note' ? ol.noteDistanceAU : ol.legendDistanceAU) ?? 0;
@@ -216,11 +218,12 @@ export function calculateSystemPositions(
     }
 
     // If it has no parent or orbits itself, it orbits the central star at coordinate (0, 0)
-    if (!parentId || parentId === id) {
+    if (!parentId || parentId === id || visiting.has(parentId)) {
       const rel = calculateCoordinates(distanceOrbited, angle, orbitEccentricity, orbitRotation);
       const res = { x: rel.x, y: rel.y, angle, period };
       results[id] = res;
       if (obj.name) results[obj.name] = res;
+      visiting.delete(id);
       return res;
     }
 
@@ -235,10 +238,11 @@ export function calculateSystemPositions(
     };
     results[id] = res;
     if (obj.name) results[obj.name] = res;
+    visiting.delete(id);
     return res;
   }
 
-  for (const obj of allObjects as any[]) {
+  for (const obj of allObjects) {
     resolve(obj.id);
   }
 

@@ -16,20 +16,20 @@ export const SystemConfigEditor: React.FC<SystemConfigEditorProps> = ({
   updateActiveSphereMeta
 }) => {
   return (
-    <div className="editor-card mb-4 border-t-2 border-t-[var(--color-accent-gold)]">
+    <div className="editor-card editor-card--system-config">
       <div 
         onClick={() => setIsSystemConfigExpanded(!isSystemConfigExpanded)}
         className="editor-card-header"
         style={{ cursor: 'pointer' }}
       >
         <div className="editor-card-title">
-          <Compass className="w-3.5 h-3.5 text-[var(--color-accent-gold)]" />
+          <Compass size={14} className="editor-accent-icon" />
           <span className="editor-card-name">System Config</span>
         </div>
         
         <div className="editor-card-actions" onClick={e => e.stopPropagation()}>
           <div className="editor-card-chevron">
-            {isSystemConfigExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            {isSystemConfigExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </div>
         </div>
       </div>
@@ -119,7 +119,10 @@ export const SystemConfigEditor: React.FC<SystemConfigEditorProps> = ({
                     className="editor-input"
                     style={{ width: '80px' }}
                     value={activeSphere.shellCustomScale ?? 1.2}
-                    onChange={e => updateActiveSphereMeta({ shellCustomScale: parseFloat(e.target.value) || 1.2 })}
+                    onChange={e => {
+                  const v = parseFloat(e.target.value);
+                  updateActiveSphereMeta({ shellCustomScale: Number.isNaN(v) ? 1.2 : v });
+                }}
                   />
                 </div>
               )}
@@ -128,27 +131,30 @@ export const SystemConfigEditor: React.FC<SystemConfigEditorProps> = ({
 
           <div className="editor-form-group">
             <label>Orbital Line Strength (x)</label>
-            <div className="flex gap-2 items-center w-full">
+            <div className="editor-range-row">
               <input 
                 type="range"
                 min="0.1"
                 max="5.0"
                 step="0.1"
-                className="flex-1"
+                className="editor-range-input"
                 value={activeSphere.orbitalDrawStrength ?? 1.0}
-                onChange={e => updateActiveSphereMeta({ orbitalDrawStrength: parseFloat(e.target.value) || 1.0 })}
+                onChange={e => {
+                  const v = parseFloat(e.target.value);
+                  updateActiveSphereMeta({ orbitalDrawStrength: Number.isNaN(v) ? 1.0 : v });
+                }}
               />
-              <span className="text-[10px] w-6">{(activeSphere.orbitalDrawStrength ?? 1.0).toFixed(1)}</span>
+              <span className="editor-range-value">{(activeSphere.orbitalDrawStrength ?? 1.0).toFixed(1)}</span>
             </div>
           </div>
 
           <div className="editor-form-group">
             <label>Planet Base Size Offset (px)</label>
-            <div className="flex gap-2 items-center w-full">
+            <div className="editor-range-row">
               <input 
                 type="number"
                 step="1"
-                className="editor-input text-center flex-1"
+                className="editor-input editor-input--centered editor-col"
                 value={activeSphere.navChartPlanetSizeOffset ?? 0}
                 onChange={e => {
                   const val = parseInt(e.target.value, 10);
@@ -159,17 +165,17 @@ export const SystemConfigEditor: React.FC<SystemConfigEditorProps> = ({
           </div>
           <div className="editor-form-group">
             <label>Title Strike Outline</label>
-            <div className="flex items-center gap-2 mt-1">
+            <label className="editor-checkbox-label editor-checkbox-label--spaced">
               <input
                 type="checkbox"
                 checked={activeSphere.navTitleStrike ?? false}
                 onChange={e => updateActiveSphereMeta({ navTitleStrike: e.target.checked })}
-                className="w-4 h-4 text-amber-900 bg-amber-50 border-amber-900 rounded focus:ring-amber-900 focus:ring-2"
+                className="editor-checkbox"
               />
-              <span className="text-xs text-[var(--color-text-muted)]">
+              <span className="editor-checkbox-hint">
                 Add outline to planet names for better legibility on the map.
               </span>
-            </div>
+            </label>
           </div>
         </div>
       )}

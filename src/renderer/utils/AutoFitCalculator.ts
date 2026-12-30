@@ -1,6 +1,6 @@
 import { CrystalSphere } from '../../types/astrolabe';
-import { ScaleManager } from './ScaleManager';
 import { flattenCelestialTree, flattenPhenomenaTree } from './orbitMath';
+import { calculateShellRadiusAU, NAV_CHART_LAYOUT_RATIOS } from './sphereLayout';
 
 export class AutoFitCalculator {
   /**
@@ -34,33 +34,11 @@ export class AutoFitCalculator {
       };
     }
     
-    let maxDist = 0.1;
-    
-    allObjects.forEach((o: any) => {
-      let isPrimary = false;
-      if (!o.orbitedObjectName) {
-        isPrimary = true;
-      } else {
-        const parent = allObjects.find(p => p.name === o.orbitedObjectName);
-        if (parent && !parent.orbitedObjectName && (parent.distanceOrbited || 0) === 0) {
-          isPrimary = true;
-        }
-      }
-      
-      if (!isPrimary) return;
-      
-      const reach = ScaleManager.getPhysicalReachAU(o as any);
-      if (o.affectsShellBoundary !== false && reach > maxDist) maxDist = reach;
-    });
-    
-    const isCustom = activeSphere.shellBoundaryType === 'custom' || activeSphere.shellBoundaryType === 'relativeMargin';
-    const shellScale = isCustom ? (activeSphere.shellCustomScale ?? 1.2) : 2.0;
-    
-                        const shellRadius = maxDist * shellScale;
-    
-    const topMarginAU = shellRadius * 1.15;
-    const rightMarginAU = shellRadius * 1.375;
-    const leftMarginAU = shellRadius * 2.184;
+    const shellRadius = calculateShellRadiusAU(activeSphere, allObjects);
+
+    const topMarginAU = shellRadius * NAV_CHART_LAYOUT_RATIOS.TOP_MARGIN;
+    const rightMarginAU = shellRadius * NAV_CHART_LAYOUT_RATIOS.RIGHT_MARGIN;
+    const leftMarginAU = shellRadius * NAV_CHART_LAYOUT_RATIOS.LEFT_MARGIN;
 
     const directoryStartX_AU = -leftMarginAU;
     const mapRightX_AU = rightMarginAU;

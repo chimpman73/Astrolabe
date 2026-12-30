@@ -1,3 +1,5 @@
+import { ToastMessage } from '../../types/astrolabe';
+
 /**
  * Shared utility to handle canvas-to-PNG export via Electron IPC
  * or falling back to raw browser download, triggering custom store toasts for feedback.
@@ -6,7 +8,7 @@ export const saveCanvasExport = async (
   dataUrl: string,
   defaultName: string,
   label: string,
-  setToast: (toast: { type: 'success' | 'error'; text: string } | null) => void
+  setToast: (toast: ToastMessage | null) => void
 ): Promise<void> => {
   if (window.astrolabeAPI) {
     try {
@@ -16,16 +18,17 @@ export const saveCanvasExport = async (
           type: 'success',
           text: `Successfully exported ${label} to: ${res.data}`,
         });
-      } else {
+      } else if (res.code !== 'ERR_USER_CANCELED') {
         setToast({
           type: 'error',
           text: `Export failed: ${res.error || 'Unknown IPC Error'}`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
       setToast({
         type: 'error',
-        text: `IPC Export Exception: ${err.message || err}`,
+        text: `IPC Export Exception: ${msg}`,
       });
     }
   } else {
@@ -39,10 +42,11 @@ export const saveCanvasExport = async (
         type: 'success',
         text: `Successfully downloaded ${label} via web browser fallback.`,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
       setToast({
         type: 'error',
-        text: `Browser download fallback failed: ${err.message || err}`,
+        text: `Browser download fallback failed: ${msg}`,
       });
     }
   }

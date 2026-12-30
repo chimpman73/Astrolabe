@@ -1,58 +1,109 @@
 const fs = require('fs');
 const path = require('path');
-const { app, dialog } = require('electron');
+const { app } = require('electron');
 
 class FileService {
-  #appManager;
+  #approvedSaveDirs = null;
 
-  constructor(appManager) {
-    this.#appManager = appManager;
+  constructor() {}
+
+  #getApprovedDirsConfigPath() {
+    return path.join(app.getPath('userData'), 'approved_dirs.json');
   }
 
-  async selectSaveDirectory() {
+  async #getApprovedSaveDirs() {
+    if (this.#approvedSaveDirs) return this.#approvedSaveDirs;
+
+    const dirs = new Set([
+      path.resolve(path.join(app.getPath('userData'), 'saves')),
+      path.resolve(path.join(app.getAppPath(), 'saves')),
+    ]);
+
     try {
-      const mainWindow = this.#appManager.getMainWindow();
-      const result = await dialog.showOpenDialog(mainWindow, {
-        title: 'Select Crystal Sphere Saves Directory',
-        properties: ['openDirectory', 'createDirectory'],
-      });
-
-      if (result.canceled || result.filePaths.length === 0) {
-        return { success: false, error: 'User canceled directory selection.', code: 'ERR_USER_CANCELED' };
+      const raw = await fs.promises.readFile(this.#getApprovedDirsConfigPath(), 'utf8');
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach((d) => {
+          if (typeof d === 'string' && d.trim()) {
+            dirs.add(path.resolve(d));
+          }
+        });
       }
-
-      return { success: true, data: result.filePaths[0] };
-    } catch (err) {
-      return { success: false, error: err.message, code: 'ERR_UNKNOWN_DIALOG' };
+    } catch {
+      // No saved allow-list yet
     }
+
+    this.#approvedSaveDirs = dirs;
+    return dirs;
+  }
+
+  async approveSaveDir(dirPath) {
+    const dirs = await this.#getApprovedSaveDirs();
+    const resolved = path.resolve(dirPath);
+    if (!dirs.has(resolved)) {
+      dirs.add(resolved);
+      try {
+        await fs.promises.writeFile(
+          this.#getApprovedDirsConfigPath(),
+          JSON.stringify(Array.from(dirs), null, 2),
+          'utf8'
+        );
+      } catch (err) {
+        console.warn('Failed to persist approved save directory:', err);
+      }
+    }
+  }
+
+  async #isPathInApprovedSaveDir(targetPath, allowExactDir = false) {
+    const dirs = await this.#getApprovedSaveDirs();
+    const resolvedTarget = path.resolve(targetPath);
+    const normalizedTarget = process.platform === 'win32' ? resolvedTarget.toLowerCase() : resolvedTarget;
+
+    for (const dir of dirs) {
+      const normalizedDir = process.platform === 'win32' ? dir.toLowerCase() : dir;
+      if (allowExactDir && normalizedTarget === normalizedDir) {
+        return true;
+      }
+      const prefix = normalizedDir.endsWith(path.sep) ? normalizedDir : normalizedDir + path.sep;
+      if (normalizedTarget.startsWith(prefix)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   async listSavesDirectory(dirPath) {
     try {
-      if (!dirPath) {
+      if (!dirPath || typeof dirPath !== 'string') {
         return { success: false, error: 'Directory path is empty.', code: 'ERR_DIR_NOT_FOUND' };
       }
 
-      const dirExists = await fs.promises.access(dirPath).then(() => true).catch(() => false);
-      if (!dirExists) {
-        return { success: false, error: 'Directory does not exist.', code: 'ERR_DIR_NOT_FOUND' };
+      if (!(await this.#isPathInApprovedSaveDir(dirPath, true))) {
+        return { success: false, error: 'Directory is not in approved save locations.', code: 'ERR_DIR_NOT_APPROVED' };
       }
 
-      const files = await fs.promises.readdir(dirPath);
-      const jsonFiles = [];
+      let files;
+      try {
+        files = await fs.promises.readdir(dirPath);
+      } catch (err) {
+        if (err && err.code === 'ENOENT') {
+          return { success: false, error: 'Directory does not exist.', code: 'ERR_DIR_NOT_FOUND' };
+        }
+        throw err;
+      }
 
+      const jsonFiles = [];
       const readPromises = files
-        .filter(file => file.endsWith('.json'))
+        .filter((file) => file.endsWith('.json'))
         .map(async (file) => {
           const fullPath = path.join(dirPath, file);
           try {
             const raw = await fs.promises.readFile(fullPath, 'utf8');
             const data = JSON.parse(raw);
-            // Simple validation check: ensure it looks like a CrystalSphere configuration
             if (data.sphereName && (Array.isArray(data.objects) || data.version === 2)) {
               jsonFiles.push({
                 filename: file,
-                fullPath: fullPath,
+                fullPath,
                 sphereName: data.sphereName,
                 campaignYear: data.campaignYear,
                 campaignDay: data.campaignDay,
@@ -61,13 +112,11 @@ class FileService {
               });
             }
           } catch (e) {
-            // Skip unparseable files
             console.warn(`Failed to parse file: ${file}`, e);
           }
         });
 
       await Promise.all(readPromises);
-
       return { success: true, data: jsonFiles };
     } catch (err) {
       return { success: false, error: err.message, code: 'ERR_DIR_READ_FAILED' };
@@ -76,204 +125,74 @@ class FileService {
 
   async loadJsonFile(filePath) {
     try {
-      const fileExists = await fs.promises.access(filePath).then(() => true).catch(() => false);
-      if (!fileExists) {
-        return { success: false, error: 'File does not exist.', code: 'ERR_FILE_NOT_FOUND' };
+      if (typeof filePath !== 'string' || !filePath.toLowerCase().endsWith('.json')) {
+        return { success: false, error: 'Only .json files can be loaded.', code: 'ERR_INVALID_FILE_TYPE' };
+      }
+      if (!(await this.#isPathInApprovedSaveDir(filePath, false))) {
+        return { success: false, error: 'File path is outside approved save directories.', code: 'ERR_PATH_NOT_APPROVED' };
       }
 
       const content = await fs.promises.readFile(filePath, 'utf8');
-      const data = JSON.parse(content);
-      return { success: true, data };
+      return { success: true, data: JSON.parse(content) };
     } catch (err) {
+      if (err && err.code === 'ENOENT') {
+        return { success: false, error: 'File does not exist.', code: 'ERR_FILE_NOT_FOUND' };
+      }
       return { success: false, error: err.message, code: 'ERR_FILE_READ_FAILED' };
     }
   }
 
   async saveJsonFile(filePath, data) {
     try {
-      const formattedData = JSON.stringify(data, null, 2);
-      await fs.promises.writeFile(filePath, formattedData, 'utf8');
+      if (typeof filePath !== 'string' || !filePath.toLowerCase().endsWith('.json')) {
+        return { success: false, error: 'Only .json files can be saved.', code: 'ERR_INVALID_FILE_TYPE' };
+      }
+      if (!(await this.#isPathInApprovedSaveDir(filePath, false))) {
+        return { success: false, error: 'File path is outside approved save directories.', code: 'ERR_PATH_NOT_APPROVED' };
+      }
+
+      await fs.promises.writeFile(filePath, JSON.stringify(data, null, 2), 'utf8');
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message, code: 'ERR_FILE_WRITE_FAILED' };
     }
   }
 
-  async exportPngFile(dataUrl, defaultName) {
-    try {
-      const mainWindow = this.#appManager.getMainWindow();
-      const result = await dialog.showSaveDialog(mainWindow, {
-        title: 'Export Map as PNG',
-        defaultPath: defaultName || 'crystal_sphere.png',
-        filters: [
-          { name: 'Images', extensions: ['png'] }
-        ]
-      });
-
-      if (result.canceled || !result.filePath) {
-        return { success: false, error: 'User canceled export.', code: 'ERR_USER_CANCELED' };
-      }
-
-      // Extract base64 representation of PNG data
-      const base64Data = dataUrl.replace(/^data:image\/png;base64,/, '');
-      const buffer = Buffer.from(base64Data, 'base64');
-
-      await fs.promises.writeFile(result.filePath, buffer);
-      return { success: true, data: result.filePath };
-    } catch (err) {
-      return { success: false, error: err.message, code: 'ERR_EXPORT_FAILED' };
-    }
-  }
-
   async getDefaultSaveDirectory() {
     try {
       const defaultPath = path.join(app.getPath('userData'), 'saves');
-      
-      const dirExists = await fs.promises.access(defaultPath).then(() => true).catch(() => false);
-      if (!dirExists) {
+      let existed = true;
+      try {
+        await fs.promises.access(defaultPath);
+      } catch {
+        existed = false;
+      }
+
+      if (!existed) {
         await fs.promises.mkdir(defaultPath, { recursive: true });
-        
-        // Copy bundled default saves if this is the first time creating the directory
         try {
           const bundledSavesPath = path.join(app.getAppPath(), 'saves');
-          const bundledExists = await fs.promises.access(bundledSavesPath).then(() => true).catch(() => false);
-          if (bundledExists) {
-            const files = await fs.promises.readdir(bundledSavesPath);
-            const copyPromises = files
-              .filter(file => file.endsWith('.json'))
-              .map(file => fs.promises.copyFile(
-                path.join(bundledSavesPath, file),
-                path.join(defaultPath, file)
-              ));
-            await Promise.all(copyPromises);
-          }
+          const files = await fs.promises.readdir(bundledSavesPath);
+          await Promise.all(
+            files
+              .filter((file) => file.endsWith('.json'))
+              .map((file) =>
+                fs.promises.copyFile(
+                  path.join(bundledSavesPath, file),
+                  path.join(defaultPath, file)
+                )
+              )
+          );
         } catch (copyErr) {
-          console.error('Failed to copy default saves:', copyErr);
+          if (!copyErr || copyErr.code !== 'ENOENT') {
+            console.error('Failed to copy default saves:', copyErr);
+          }
         }
       }
+
       return { success: true, data: defaultPath };
     } catch (err) {
       return { success: false, error: err.message, code: 'ERR_GET_DEFAULT_SAVE_DIR_FAILED' };
-    }
-  }
-
-  async listShapesDirectory() {
-    try {
-      const builtInPath = path.join(app.getAppPath(), 'assets', 'shapes');
-      const customPath = path.join(app.getPath('userData'), 'shapes');
-      
-      const shapesSet = new Set();
-
-      // 1. Read built-in shapes
-      const builtInExists = await fs.promises.access(builtInPath).then(() => true).catch(() => false);
-      if (builtInExists) {
-        const files = await fs.promises.readdir(builtInPath);
-        files.filter(f => f.endsWith('.svg')).forEach(f => shapesSet.add(f.replace('.svg', '')));
-      }
-
-      // 2. Read custom user shapes
-      const customExists = await fs.promises.access(customPath).then(() => true).catch(() => false);
-      if (!customExists) {
-        await fs.promises.mkdir(customPath, { recursive: true });
-      }
-      const customFiles = await fs.promises.readdir(customPath);
-      customFiles.filter(f => f.endsWith('.svg')).forEach(f => shapesSet.add(f.replace('.svg', '')));
-
-      return { success: true, data: Array.from(shapesSet) };
-    } catch (err) {
-      return { success: false, error: err.message, code: 'ERR_SHAPES_DIR_READ_FAILED' };
-    }
-  }
-
-  async loadShape(shapeName) {
-    try {
-      const customPath = path.join(app.getPath('userData'), 'shapes', `${shapeName}.svg`);
-      const customExists = await fs.promises.access(customPath).then(() => true).catch(() => false);
-      
-      if (customExists) {
-        const content = await fs.promises.readFile(customPath, 'utf8');
-        return { success: true, data: content };
-      }
-
-      const builtInPath = path.join(app.getAppPath(), 'assets', 'shapes', `${shapeName}.svg`);
-      const builtInExists = await fs.promises.access(builtInPath).then(() => true).catch(() => false);
-      
-      if (builtInExists) {
-        const content = await fs.promises.readFile(builtInPath, 'utf8');
-        return { success: true, data: content };
-      }
-
-      return { success: false, error: 'Shape not found.', code: 'ERR_SHAPE_NOT_FOUND' };
-    } catch (err) {
-      return { success: false, error: err.message, code: 'ERR_SHAPE_READ_FAILED' };
-    }
-  }
-
-  async loadShapeSkeleton(shapeName) {
-    try {
-      const customPath = path.join(app.getPath('userData'), 'shapes', `${shapeName}_skeleton.json`);
-      const customExists = await fs.promises.access(customPath).then(() => true).catch(() => false);
-      
-      if (customExists) {
-        const content = await fs.promises.readFile(customPath, 'utf8');
-        return { success: true, data: JSON.parse(content) };
-      }
-
-      const builtInPath = path.join(app.getAppPath(), 'assets', 'shapes', `${shapeName}_skeleton.json`);
-      const builtInExists = await fs.promises.access(builtInPath).then(() => true).catch(() => false);
-      
-      if (builtInExists) {
-        const content = await fs.promises.readFile(builtInPath, 'utf8');
-        return { success: true, data: JSON.parse(content) };
-      }
-
-      return { success: false, error: 'Skeleton not found.', code: 'ERR_SKELETON_NOT_FOUND' };
-    } catch (err) {
-      return { success: false, error: err.message, code: 'ERR_SKELETON_READ_FAILED' };
-    }
-  }
-
-  async saveCustomShape(shapeName, svgContent, skeletonData) {
-    try {
-      const customDir = path.join(app.getPath('userData'), 'shapes');
-      const customExists = await fs.promises.access(customDir).then(() => true).catch(() => false);
-      if (!customExists) {
-        await fs.promises.mkdir(customDir, { recursive: true });
-      }
-
-      const cleanName = shapeName.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-      const svgPath = path.join(customDir, `${cleanName}.svg`);
-      const jsonPath = path.join(customDir, `${cleanName}_skeleton.json`);
-
-      await fs.promises.writeFile(svgPath, svgContent, 'utf8');
-      await fs.promises.writeFile(jsonPath, JSON.stringify(skeletonData), 'utf8');
-
-      return { success: true };
-    } catch (err) {
-      return { success: false, error: err.message, code: 'ERR_SHAPE_SAVE_FAILED' };
-    }
-  }
-
-  async deleteCustomShape(shapeName) {
-    try {
-      const cleanName = shapeName.toLowerCase().replace(/[^a-z0-9_-]/g, '_');
-      const customDir = path.join(app.getPath('userData'), 'shapes');
-      const svgPath = path.join(customDir, `${cleanName}.svg`);
-      const jsonPath = path.join(customDir, `${cleanName}_skeleton.json`);
-
-      const svgExists = await fs.promises.access(svgPath).then(() => true).catch(() => false);
-      if (svgExists) {
-        await fs.promises.unlink(svgPath);
-      }
-      
-      const jsonExists = await fs.promises.access(jsonPath).then(() => true).catch(() => false);
-      if (jsonExists) {
-        await fs.promises.unlink(jsonPath);
-      }
-
-      return { success: true };
-    } catch (err) {
-      return { success: false, error: err.message, code: 'ERR_SHAPE_DELETE_FAILED' };
     }
   }
 }

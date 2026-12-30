@@ -1,12 +1,13 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { CrystalSphere, CelestialObject } from '../../types/astrolabe';
 import { AutoFitCalculator } from '../utils/AutoFitCalculator';
-import { ScaleManager } from '../utils/ScaleManager';
+import { calculateShellRadiusAU, NAV_CHART_LAYOUT_RATIOS } from '../utils/sphereLayout';
 
 export function useMapViewport(
-  activeSphere: any,
-  objects: any[],
-  isPrimary: (obj: any) => boolean,
-  mapTheme: string,
+  activeSphere: CrystalSphere | null,
+  objects: CelestialObject[],
+  isPrimary: (obj: CelestialObject) => boolean,
+  _mapTheme: string,
   containerRef: React.RefObject<HTMLDivElement | null>
 ) {
   const [dimensions, setDimensions] = useState({ width: 850, height: 600 });
@@ -16,40 +17,31 @@ export function useMapViewport(
     return activeSphere ? AutoFitCalculator.calculateAutoFit(dimensions, activeSphere).zoom : 1;
   }, [dimensions, activeSphere]);
 
-  const setZoom = (fn: (z: number) => number) => {
+  const setZoom = useCallback((fn: (z: number) => number) => {
     setViewport(prev => ({ ...prev, zoom: fn(prev.zoom) }));
-  };
+  }, []);
 
-  const setPan = (fn: (p: { x: number; y: number }) => { x: number; y: number }) => {
+  const setPan = useCallback((fn: (p: { x: number; y: number }) => { x: number; y: number }) => {
     setViewport(prev => ({ ...prev, pan: fn(prev.pan) }));
-  };
+  }, []);
 
   const panLimits = useMemo(() => {
-    let maxDist = 0.1;
-    objects.forEach((o: any) => {
-      if (o.type === 'note' || o.type === 'legend' || o.type === 'constellation') return;
-      if (!isPrimary(o) || o.affectsShellBoundary === false) return;
-      const reach = ScaleManager.getPhysicalReachAU(o);
-      if (reach > maxDist) maxDist = reach;
-    });
-    const isCustom = activeSphere?.shellBoundaryType === 'custom' || activeSphere?.shellBoundaryType === 'relativeMargin';
-    const shellScale = isCustom ? (activeSphere?.shellCustomScale ?? 1.2) : 2.0;
-    const shellRadiusModel = maxDist * shellScale;
+    const shellRadiusModel = calculateShellRadiusAU(activeSphere, objects, isPrimary);
     
-    const topMarginAU = shellRadiusModel * 1.15;
-    const rightMarginAU = shellRadiusModel * 1.375;
-    const leftMarginAU = shellRadiusModel * 2.184;
+    const topMarginAU = shellRadiusModel * NAV_CHART_LAYOUT_RATIOS.TOP_MARGIN;
+    const rightMarginAU = shellRadiusModel * NAV_CHART_LAYOUT_RATIOS.RIGHT_MARGIN;
+    const leftMarginAU = shellRadiusModel * NAV_CHART_LAYOUT_RATIOS.LEFT_MARGIN;
 
     const directoryWidthModel = shellRadiusModel;
 
     const paperWidthModel = leftMarginAU + rightMarginAU;
     const paperHeightModel = topMarginAU * 2;
     
-    const totalWidthModel = paperWidthModel * 1.06;
-    const totalHeightModel = paperHeightModel * 1.06;
+    const totalWidthModel = paperWidthModel * NAV_CHART_LAYOUT_RATIOS.DESK_PADDING;
+    const totalHeightModel = paperHeightModel * NAV_CHART_LAYOUT_RATIOS.DESK_PADDING;
     
     return { width: totalWidthModel, height: totalHeightModel, directoryWidthModel };
-  }, [objects, activeSphere, mapTheme]);
+  }, [objects, activeSphere, isPrimary]);
 
   const minZoomLimit = useMemo(() => {
     if (!panLimits || dimensions.width === 0) return 0.5;
@@ -59,7 +51,7 @@ export function useMapViewport(
     return Math.max(Math.min(minZoomX, minZoomY), 0.1);
   }, [panLimits, dimensions]);
 
-  const constrainPan = (p: { x: number; y: number }, z: number) => {
+  const constrainPan = useCallback((p: { x: number; y: number }, z: number) => {
     if (!panLimits) return p;
     const paperW = panLimits.width * z;
     const paperH = panLimits.height * z;
@@ -68,8 +60,8 @@ export function useMapViewport(
     let minX, maxX, minY, maxY;
     
     // Adjust the center offset because the parchment is asymmetrical
-    const leftMarginAU = panLimits.directoryWidthModel * 2.184;
-    const rightMarginAU = panLimits.directoryWidthModel * 1.375;
+    const leftMarginAU = panLimits.directoryWidthModel * NAV_CHART_LAYOUT_RATIOS.LEFT_MARGIN;
+    const rightMarginAU = panLimits.directoryWidthModel * NAV_CHART_LAYOUT_RATIOS.RIGHT_MARGIN;
     const centerX_px = ((-leftMarginAU + rightMarginAU) / 2) * z;
     const xOffset = -centerX_px + 5;
     
@@ -93,14 +85,16 @@ export function useMapViewport(
       x: Math.max(minX, Math.min(p.x, maxX)),
       y: Math.max(minY, Math.min(p.y, maxY))
     };
-  };
+  }, [panLimits, dimensions]);
 
   useEffect(() => {
     if (zoom < minZoomLimit) {
-      setZoom(() => minZoomLimit);
-      setPan(p => constrainPan(p, minZoomLimit));
+      setViewport(prev => ({
+        zoom: minZoomLimit,
+        pan: constrainPan(prev.pan, minZoomLimit),
+      }));
     }
-  }, [minZoomLimit, zoom, mapTheme]);
+  }, [minZoomLimit, zoom, constrainPan]);
 
   useEffect(() => {
     const container = containerRef.current;

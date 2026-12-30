@@ -4,6 +4,8 @@ import { CustomShapeSelector } from './common/CustomShapeSelector';
 import { OrbitEditor } from './common/OrbitEditor';
 import { LoreEditor } from './common/LoreEditor';
 import { CollapsibleSection } from './common/CollapsibleSection';
+import { ElementAffinitySelect } from './common/ElementAffinitySelect';
+import { FormRow } from './common/FormRow';
 
 interface ConstellationEditorProps {
   obj: IConstellation;
@@ -70,7 +72,7 @@ export const ConstellationEditor: React.FC<ConstellationEditorProps> = ({ obj, a
           max="359"
           className="editor-input"
           value={obj.arcDegrees ?? 30}
-          onChange={e => handleUpdateObject(id, { arcDegrees: parseFloat(e.target.value) || 30 })}
+          onChange={e => { const v = parseFloat(e.target.value); handleUpdateObject(id, { arcDegrees: Number.isNaN(v) ? 30 : v }); }}
           title="Arc Width / Scale (Degrees)"
         />
       </div>
@@ -100,7 +102,7 @@ export const ConstellationEditor: React.FC<ConstellationEditorProps> = ({ obj, a
             className="editor-input"
             style={{ flex: '1 1 0%', minWidth: 0 }}
             value={obj.constellationDetail ?? 1}
-            onChange={e => handleUpdateObject(id, { constellationDetail: parseInt(e.target.value, 10) || 1 })}
+            onChange={e => { const v = parseInt(e.target.value, 10); handleUpdateObject(id, { constellationDetail: Number.isNaN(v) ? 1 : v }); }}
             title="Wireframe Detail Level (1 to 20)"
           />
         </div>
@@ -136,32 +138,24 @@ export const ConstellationEditor: React.FC<ConstellationEditorProps> = ({ obj, a
 
       <div className="editor-form-group">
         <label>Star Count & Elemental Affinity</label>
-        <div style={{ display: 'flex', flexDirection: 'row', gap: '8px', width: '100%' }}>
+        <FormRow>
           <input
             type="number"
             step="1"
             min="0"
-            className="editor-input"
-            style={{ flex: '1 1 0%', minWidth: 0 }}
+            className="editor-input editor-col"
             value={obj.constellationStarCount ?? 5}
             onChange={e => handleUpdateObject(id, { constellationStarCount: parseInt(e.target.value, 10) || 0 })}
             title="Star Count"
           />
-          <select
-            className="editor-select"
-            style={{ flex: '1 1 0%', minWidth: 0 }}
-            value={obj.elementAffinity || ''}
-            onChange={e => handleUpdateObject(id, { elementAffinity: (e.target.value as any) || null })}
-            title="Elemental Affinity"
-          >
-            <option value="">None</option>
-            <option value="fire">Fire</option>
-            <option value="water">Water</option>
-            <option value="earth">Earth</option>
-            <option value="air">Air</option>
-            <option value="mixed">Mixed</option>
-          </select>
-        </div>
+          <div className="editor-col">
+            <ElementAffinitySelect
+              inline={true}
+              value={obj.elementAffinity}
+              onChange={(elementAffinity) => handleUpdateObject(id, { elementAffinity })}
+            />
+          </div>
+        </FormRow>
       </div>
     </CollapsibleSection>
 

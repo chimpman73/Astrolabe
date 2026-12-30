@@ -1,5 +1,5 @@
-import { calculateSystemPositions } from '../../utils/orbitMath';
 import { MapStyleContext, NavigationChartStyleConfig } from '../../../types/renderer';
+import { drawOrbitIcon, getOrbitType, isDrawableImage } from './OrbitIconRenderer';
 
 export class SystemDirectoryRenderer {
   public static draw(
@@ -9,7 +9,7 @@ export class SystemDirectoryRenderer {
     imagesLoaded: boolean,
     getIcon: (name: string) => HTMLImageElement | HTMLCanvasElement | null
   ): void {
-    const { ctx, activeSphere, visibleObjects, project, activeZoom, currentSystemDate } = context;
+    const { ctx, activeSphere, visibleObjects, project, activeZoom, positions } = context;
     if (!imagesLoaded) return;
 
     ctx.save();
@@ -49,14 +49,7 @@ export class SystemDirectoryRenderer {
       if (curY > bounds.y + bounds.height - bounds.paddingPx) return; // Bounds limit
 
       // Determine Orbital Symbol
-      let orbitIconType = 'standard';
-      if (obj.orbitedObjectName === null || (obj.distanceOrbited || 0) === 0) {
-        orbitIconType = 'central';
-      } else if (obj.isStationary) {
-        orbitIconType = 'fixed';
-      } else if ((obj.orbitEccentricity || 0) > 0) {
-        orbitIconType = 'elliptical';
-      }
+      const orbitIconType = getOrbitType(obj);
 
       const iconSize = 30 * z;
       const textOffsetX = 140 * z;
@@ -64,50 +57,13 @@ export class SystemDirectoryRenderer {
       // Draw Orbit Icon manually via Canvas
       ctx.save();
       ctx.translate(startX + 15 * z, curY + 15 * z);
-      
-      const R = iconSize / 2 - 2 * z;
-      ctx.strokeStyle = config.strokeColor;
-      ctx.fillStyle = config.strokeColor;
-      ctx.lineWidth = 1.8 * z;
-
-      ctx.beginPath();
-      if (orbitIconType === 'central') {
-        ctx.arc(0, 0, R, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 0, R * 0.5, 0, Math.PI * 2);
-        ctx.fill();
-      } else if (orbitIconType === 'standard') {
-        ctx.arc(0, 0, R, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        const px = Math.cos(-Math.PI / 4) * R;
-        const py = Math.sin(-Math.PI / 4) * R;
-        ctx.arc(px, py, R * 0.6, 0, Math.PI * 2); // Increased planet size
-        ctx.fill();
-      } else if (orbitIconType === 'elliptical') {
-        ctx.ellipse(0, 0, R, R * 0.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        const px = Math.cos(-Math.PI / 4) * R;
-        const py = Math.sin(-Math.PI / 4) * R * 0.5;
-        ctx.arc(px, py, R * 0.6, 0, Math.PI * 2); // Increased planet size
-        ctx.fill();
-      } else if (orbitIconType === 'fixed') {
-        ctx.arc(0, 0, R, 0, Math.PI * 2);
-        ctx.stroke();
-        const px = Math.cos(-Math.PI / 4) * R;
-        const py = Math.sin(-Math.PI / 4) * R;
-        ctx.translate(px, py);
-        ctx.rotate(-Math.PI / 4); // Rotate to point radially outward
-        ctx.fillRect(-R * 0.6, -R * 0.2, R * 1.2, R * 0.4); // Rectangular hash
-      }
+      drawOrbitIcon(ctx, orbitIconType, iconSize / 2 - 2 * z, config.strokeColor, 1.8 * z);
       ctx.restore();
 
       // Draw Element Icon
       const elemIconName = obj.elementAffinity || 'none';
       const elemIcon = getIcon(elemIconName);
-      if (elemIcon && (elemIcon instanceof HTMLCanvasElement || (elemIcon.complete && elemIcon.naturalWidth > 0))) {
+      if (isDrawableImage(elemIcon)) {
         ctx.save();
         ctx.translate(startX + 55 * z, curY + 15 * z);
         ctx.drawImage(elemIcon, -iconSize / 2, -iconSize / 2, iconSize, iconSize);
@@ -117,7 +73,7 @@ export class SystemDirectoryRenderer {
       // Draw Object Type Icon
       const typeIconName = obj.type || 'custom';
       const typeIcon = getIcon(typeIconName);
-      if (typeIcon && (typeIcon instanceof HTMLCanvasElement || (typeIcon.complete && typeIcon.naturalWidth > 0))) {
+      if (isDrawableImage(typeIcon)) {
         ctx.save();
         ctx.translate(startX + 95 * z, curY + 15 * z);
         ctx.drawImage(typeIcon, -iconSize / 2, -iconSize / 2, iconSize, iconSize);
@@ -133,8 +89,7 @@ export class SystemDirectoryRenderer {
       ctx.font = `italic ${20 * z}px ${config.defaultFontFamily}`;
       ctx.fillStyle = config.directorySubTitleColor;
       
-      const positions = calculateSystemPositions(activeSphere as any, currentSystemDate);
-      const period = positions[obj.name]?.period || 0;
+      const period = positions[obj.id]?.period ?? positions[obj.name]?.period ?? 0;
       ctx.fillText(
         `Dist: ${(obj.distanceOrbited || 0).toFixed(2)} AU | Period: ${Math.round(period)} Days`,
         startX + textOffsetX,
